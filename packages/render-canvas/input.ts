@@ -9,6 +9,8 @@ export interface InputTarget {
   pointer(pos: { x: number; y: number } | null): void;
   scrollToLive(): void;
   plotWidth(): number;
+  /** prefers-reduced-motion: a released drag stops where it is (no inertia) */
+  reducedMotion?: boolean;
 }
 
 const LONG_PRESS_MS = 350;
@@ -158,7 +160,7 @@ export function attachInput(el: HTMLElement, res: Resources, target: InputTarget
       const dt = b.t - a.t;
       const recent = e.timeStamp - b.t < 80;
       let v = dt > 0 && recent ? (b.x - a.x) / dt : 0;
-      if (Math.abs(v) > 0.15) {
+      if (Math.abs(v) > 0.15 && !target.reducedMotion) {
         v = Math.max(-6, Math.min(6, v));
         stopInertia = sched.animate((frameDt) => {
           const s = inertiaStep(v, frameDt);

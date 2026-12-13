@@ -112,7 +112,7 @@
     if (chart && !chart.getState().destroyed) return;
     const end = Math.floor(Date.now() / 60000) * 60 - 600;
     bars = synth(600, end);
-    chart = Tape.createChart($('#scriptChart'), { timeframe: '1m' });
+    chart = Tape.createChart($('#scriptChart'), { timeframe: '1m', label: 'Synthetic' });
     chart.setHistory(bars);
     events = [];
     chart.on('correction', c => events.unshift('correction: ' + c.kind));
@@ -186,7 +186,7 @@
     const plot = slot.el.querySelector('.plot');
     plot.textContent = '';
     const before = Tape.resourceCounts();
-    slot.chart = Tape.createChart(plot, { timeframe: slot.tf });
+    slot.chart = Tape.createChart(plot, { timeframe: slot.tf, label: slot.symbol });
     slot.share = minus(Tape.resourceCounts(), before);
     if (history[slot.symbol]) slot.chart.setHistory(history[slot.symbol]);
   }

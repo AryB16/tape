@@ -646,6 +646,28 @@ export class ChartModel {
     });
   }
 
+  /**
+   * A one-paragraph text alternative for the chart: what a screen reader reads on focus, and
+   * what a Flutter port would hand to Semantics. Plain data, so it lives in the core.
+   */
+  describe(label?: string): string {
+    const tf = this.#vp.timeframe;
+    const s = this.series(tf);
+    const name = label ? `${label} candlestick chart` : 'Candlestick chart';
+    const keys = 'Arrow keys pan, plus and minus zoom, End returns to live.';
+    if (!s.length) return `${name}, ${tf} candles, no data yet. ${keys}`;
+    const i = s.length - 1;
+    const last = s.close[i];
+    const ref = i > 0 ? s.close[i - 1] : s.open[i];
+    const pct = ref ? ((last - ref) / ref) * 100 : 0;
+    const move = pct > 0 ? `up ${pct.toFixed(2)}%` : pct < 0 ? `down ${(-pct).toFixed(2)}%` : 'unchanged';
+    const gaps = this.store.gaps().length;
+    return (
+      `${name}, ${tf} candles. Last ${this.#fmt.price(last, priceDecimals(last))}, ${move} on the previous candle, ` +
+      `${this.#fmt.full(s.time[i])}. ${gaps ? `${gaps} gap${gaps > 1 ? 's' : ''} in the data. ` : ''}${keys}`
+    );
+  }
+
   getState(): ChartState {
     const tf = this.#vp.timeframe;
     const s = this.series(tf);

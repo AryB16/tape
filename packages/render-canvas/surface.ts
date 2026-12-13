@@ -22,8 +22,10 @@ export class Surface {
   constructor(container: HTMLElement, fixedHeight?: number) {
     const doc = container.ownerDocument;
     const root = doc.createElement('div');
-    root.setAttribute('role', 'img');
-    root.setAttribute('aria-label', 'Candlestick chart. Drag or arrow keys to pan, wheel or plus/minus to zoom, End to return to live.');
+    // 'application': the chart consumes arrow keys and +/-, so screen readers must pass them through
+    root.setAttribute('role', 'application');
+    root.setAttribute('aria-roledescription', 'chart');
+    root.setAttribute('aria-label', 'Candlestick chart, no data yet. Arrow keys pan, plus and minus zoom, End returns to live.');
     root.tabIndex = 0;
     Object.assign(root.style, {
       position: 'relative',
@@ -70,6 +72,32 @@ export class Surface {
     container.appendChild(root);
     this.#bctx = this.base.getContext('2d')!;
     this.#octx = this.overlay.getContext('2d')!;
+  }
+
+  #label = '';
+  /** Accessible name; written only when it changed (at most once per painted frame). */
+  setLabel(text: string): void {
+    if (text === this.#label) return;
+    this.#label = text;
+    this.root.setAttribute('aria-label', text);
+  }
+
+  /** Keyboard focus ring, inset so it survives overflow:hidden and edge-to-edge layouts. */
+  setFocusRing(color: string | null): void {
+    // its own top layer: the canvases are positioned children and would paint over the root's shadow
+    if (!this.#ring) {
+      this.#ring = this.root.ownerDocument.createElement('div');
+      Object.assign(this.#ring.style, { position: 'absolute', inset: '0', pointerEvents: 'none', borderRadius: 'inherit' });
+      this.root.appendChild(this.#ring);
+    }
+    this.#ring.style.boxShadow = color ? `inset 0 0 0 2px ${color}` : 'none';
+  }
+  #ring: HTMLDivElement | null = null;
+
+  /** prefers-reduced-motion: the back-to-live button appears without sliding. */
+  reduceMotion(): void {
+    this.liveButton.style.transition = 'none';
+    this.liveButton.style.transform = 'none';
   }
 
   get width(): number {

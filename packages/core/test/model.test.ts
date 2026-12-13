@@ -174,3 +174,20 @@ test('empty chart draws no time labels until data arrives', () => {
   const labels = sc.base.filter((o) => o.op === 'text' && o.y === ta.y + ta.h / 2 && o.x < ta.w);
   assert.equal(labels.length, 0);
 });
+
+test('describe(): a text alternative with label, timeframe, last price, move and gaps', () => {
+  const m = new ChartModel({ timeZone: 'UTC', locale: 'en-GB' });
+  assert.match(m.describe('BTC/USD'), /^BTC\/USD candlestick chart, 1m candles, no data yet\./);
+  const T = 1_765_600_000 - (1_765_600_000 % 60);
+  m.setHistory([
+    { time: T, open: 100, high: 101, low: 99, close: 100 },
+    { time: T + 60, open: 100, high: 102, low: 100, close: 101 },
+    { time: T + 600, open: 101, high: 101, low: 99, close: 99.99 },
+  ]);
+  const d = m.describe('BTC/USD');
+  assert.match(d, /1m candles\. Last 99\.99, down 1\.00% on the previous candle/);
+  assert.match(d, /1 gap in the data\./);
+  assert.match(d, /Arrow keys pan/);
+  m.setTimeframe('5m');
+  assert.match(m.describe(), /^Candlestick chart, 5m candles\./);
+});

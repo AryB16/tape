@@ -21,6 +21,7 @@
   const chart = Tape.createChart(document.getElementById('chart'), {
     timeframe: q.get('tf') || '1m',
     theme: q.get('theme') || 'dark',
+    label: symbol,
   });
 
   let last = null;   // newest bar time we hold, for the backfill after a reconnect

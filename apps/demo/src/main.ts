@@ -50,7 +50,7 @@ let unsub: (() => void)[] = [];
 async function boot(symbol: string): Promise<void> {
   teardown();
   el.chart.replaceChildren();
-  chart = createChart(el.chart, { timeframe, timeZone: ZONE, features });
+  chart = createChart(el.chart, { timeframe, timeZone: ZONE, features, label: symbol });
   const c = chart;
   // ?debug exposes the public API object for harness poking. It holds no raw series: those
   // live in private fields inside the chart.

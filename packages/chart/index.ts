@@ -28,6 +28,8 @@ export interface ChartOptions {
   height?: number;
   /** cap on retained base bars (default 50,000) */
   maxBars?: number;
+  /** what the chart shows, e.g. 'BTC/USD': used in its accessible name */
+  label?: string;
 }
 
 export interface ChartEvents {
@@ -70,12 +72,16 @@ class TapeChart implements Chart {
   #flashing = false;
   /** `options.height`, the size resize() returns to when called without one */
   #height: number | undefined;
+  #label: string | undefined;
 
   constructor(container: HTMLElement, opts: ChartOptions) {
     if (!container || typeof (container as HTMLElement).appendChild !== 'function') {
       throw new TypeError('createChart: container must be a DOM element');
     }
     this.#theme = resolveTheme(opts.theme);
+    // read once at creation; a chart created after the user changes the setting picks it up
+    const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.#label = opts.label;
     this.#model = new ChartModel(
       {
         timeframe: opts.timeframe,
@@ -84,7 +90,7 @@ class TapeChart implements Chart {
         timeZone: opts.timeZone,
         locale: opts.locale,
         features: opts.features as Features | undefined,
-        reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+        reducedMotion,
       },
       (e) => this.#dispatch(e),
     );
@@ -103,9 +109,14 @@ class TapeChart implements Chart {
         pointer: (p) => this.#act(() => this.#model.setPointer(p)),
         scrollToLive: () => this.scrollToLive(),
         plotWidth: () => this.#model.layout.plot.w,
+        reducedMotion,
       },
       this.#sched,
     );
+    if (reducedMotion) this.#surface.reduceMotion();
+    const root = this.#surface.root;
+    this.#res.listen(root, 'focus', () => this.#surface.setFocusRing(root.matches(':focus-visible') ? this.#theme.colors.accent : null));
+    this.#res.listen(root, 'blur', () => this.#surface.setFocusRing(null));
     this.#res.listen(this.#surface.liveButton, 'click', () => this.scrollToLive());
     this.#res.listen(this.#surface.liveButton, 'pointerdown', (e) => e.stopPropagation());
 
@@ -247,6 +258,7 @@ class TapeChart implements Chart {
     if (dirty.base) this.#surface.paintBase(scene.base, this.#theme);
     if (dirty.base || dirty.overlay) this.#surface.paintOverlay(scene.overlay, this.#theme);
     this.#surface.setLiveVisible(!this.#model.viewport.followLive);
+    if (dirty.base) this.#surface.setLabel(this.#model.describe(this.#label));
   }
 
   #dispatch(e: ModelEvent): void {
