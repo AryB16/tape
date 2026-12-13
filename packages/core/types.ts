@@ -176,12 +176,27 @@ export interface Layout {
   lane: Rect | null;
 }
 
+/** One piece of legend text; a renderer may draw it, or present it as native text. */
+export interface LegendSpan {
+  text: string;
+  style: StyleToken;
+  /** keep on the same row as the next span (a label and its value never split) */
+  glue?: boolean;
+}
+
 export interface Scene {
   layout: Layout;
   /** redrawn when data or viewport change */
   base: DrawOp[];
-  /** redrawn on pointer move: crosshair, legend */
+  /** redrawn on pointer move: crosshair, flashes, lane tip */
   overlay: DrawOp[];
+  /**
+   * The legend (OHLC, change, EMA, provenance, tick path), redrawn with the overlay, in two forms:
+   * `lines` is the content as structured spans, for hosts that present it as native text
+   * (a DOM readout, Flutter Semantics); `ops` is the same content laid out as draw ops for painters
+   * that just draw it (SVG, a plain canvas). A renderer uses one or the other, never parses either.
+   */
+  legend: { lines: LegendSpan[][]; ops: DrawOp[] };
 }
 
 export interface FontMetrics {

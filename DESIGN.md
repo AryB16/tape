@@ -58,7 +58,7 @@ Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas
 
 **Geometry:** 4/8px grid · no radius on the layout · 6px on the delta pill · 8px on rows · 16px on the floating panel · hairlines are exactly 1px.
 
-**Type:** Self-hosted rounded geometric `Manrope` (`font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1`) for both UI text and every number (prices, deltas, timestamps, axes, OHLC HUD, counters, timeframe tabs, telemetry bar), with `ui-rounded` / `SF Pro Rounded` in the fallback stack for standalone embeds. Hero price 32px Manrope 600, tracking −0.025em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Telemetry bar 11px `tabular-nums`.
+**Type:** Self-hosted `Manrope` with `font-variant-numeric: tabular-nums` for the page chrome and every number in it (hero price, deltas, tabs, telemetry bar, events, the chart's top-left readout). Text drawn *on the canvas* (axes, price and time labels, crosshair labels) is `DM Mono` with a monospace-only fallback stack, because canvas text cannot switch on tabular figures: Manrope's default digits are proportional ("1111" is 19.5 px, "0000" is 30 px at 12 px), so only a monospaced face keeps the live price label from jittering. Hero price 32px Manrope 600, tracking −0.025em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Telemetry bar 11px `tabular-nums`.
 
 ## 4. Materials
 
@@ -88,10 +88,10 @@ Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas
 
 1. **Top bar (56px):** left = symbol ▾, hero price, 24h delta as a soft-tinted pill; centre = timeframe tabs as plain mono text with one 2px underline that slides to the active tab (180 ms, transform only); right = overlay toggles (dot filled = on, hollow = off, dot colour = what the overlay draws), a hairline divider, then `Faults` and `Harness` as text buttons.
 2. **Chart:** full-bleed. While the Faults list is open (desktop), the chart gives up its right edge so the list never covers the price axis or the live candle. The chart is resized once, before the list slides in and after it slides out, never per frame.
-3. **Faults list:** rows, not buttons, grouped ORDER / LOSS / VALUES. Each row: name · DATA-lane dot · keycap 1–8. Then an events timeline (mono timestamps, coloured dots, newest slides in), then `Destroy chart` as a quiet row that turns red on hover, then a footer with the shortcuts. Keys: 1–8 fire, F toggles, Esc closes; ignored while typing.
+3. **Faults list:** rows, not buttons, grouped ORDER / LOSS / VALUES. Each row: name · DATA-lane dot, with a one-line explanation on hover/focus. Then an events timeline (coloured dots, newest slides in), then `Destroy chart` in `--down` at the foot. No keyboard shortcuts for faults (they misfired when focus drifted); Esc closes the list.
 4. **Status bar (24px, mono 11px):** connection + real round-trip latency · bars / dup / corr / gaps · runtime listeners / observers / frames / timers (green at zero) · DATA lane key.
 
-**Mobile (<768px):** top bar = symbol + price + delta · timeframes, Faults, overlays and Harness share one sideways-scrolling text row · Faults opens as a bottom sheet · status bar shows connection + latency only · keycaps and the shortcut footer are hidden on touch devices.
+**Mobile (<768px):** top bar = symbol + price + delta · timeframes, Faults, overlays and Harness share one sideways-scrolling text row · Faults opens as a bottom sheet · status bar shows connection + latency only.
 
 ## 6. Chart styling
 
@@ -116,7 +116,7 @@ Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas
 | ease-out | `cubic-bezier(0.23,1,0.32,1)` |
 
 - Animate `transform` and `opacity` only. Never animate chart data, never delay a price or the data load for an animation: the intro is CSS and runs while history loads.
-- Keyboard-fired faults flash the row (360 ms background fade) so the shortcut has visible feedback; the panel toggle by key slides like a click does.
+- A fired fault flashes its row (360 ms background fade).
 - `prefers-reduced-motion`: no intro, no slides, no flashes, no halo; instant state changes.
 
 ## 8. Feedback map (the "haptics")

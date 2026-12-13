@@ -256,7 +256,7 @@ class TapeChart implements Chart {
     if (!dirty.base && !dirty.overlay) return;
     const scene = this.#model.scene();
     if (dirty.base) this.#surface.paintBase(scene.base, this.#theme);
-    if (dirty.base || dirty.overlay) this.#surface.paintOverlay(scene.overlay, this.#theme);
+    if (dirty.base || dirty.overlay) this.#surface.paintOverlay(scene.overlay, scene.legend, this.#theme);
     this.#surface.setLiveVisible(!this.#model.viewport.followLive);
     if (dirty.base) this.#surface.setLabel(this.#model.describe(this.#label));
   }

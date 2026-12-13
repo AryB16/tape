@@ -7,7 +7,7 @@ import type { AutoscaleResult } from './pricescale.ts';
 import { Formatter } from './format.ts';
 import { hitTest } from './hit.ts';
 import type { Hit } from './hit.ts';
-import { buildBase, buildOverlay, computeLayout } from './scene.ts';
+import { buildBase, buildLegend, buildOverlay, computeLayout } from './scene.ts';
 import type { LegendSpan, TickPath } from './scene.ts';
 import { slotToX, visibleSlots } from './timescale.ts';
 import * as VP from './viewport.ts';
@@ -120,6 +120,7 @@ export class ChartModel {
   #layout: Layout;
   #base: DrawOp[] = [];
   #overlay: DrawOp[] = [];
+  #legendOut: Scene['legend'] = { lines: [], ops: [] };
   #scale: AutoscaleResult | null = null;
   #hit: Hit | null = null;
 
@@ -452,14 +453,14 @@ export class ChartModel {
         fmt: this.#fmt,
         decimals,
         metrics: this.#metrics,
-        legend: this.#legend(hit, s, tf, decimals),
         scaleReady: this.#scale !== null,
         flashes: this.#flashOps(),
         laneTip: this.#laneTip(hit, s, tf),
       });
+      this.#legendOut = buildLegend({ layout: this.#layout, metrics: this.#metrics, legend: this.#legend(hit, s, tf, decimals) });
       this.#overlayDirty = false;
     }
-    return { layout: this.#layout, base: this.#base, overlay: this.#overlay };
+    return { layout: this.#layout, base: this.#base, overlay: this.#overlay, legend: this.#legendOut };
   }
 
   #visibleIndices(s: Series, tfs: number): { from: number; to: number } {

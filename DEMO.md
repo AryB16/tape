@@ -26,7 +26,7 @@ Before you start: click **Faults** in the top bar to close the Faults list, clic
 ## 0:15–0:45 · Core mechanics
 - Scroll-wheel to zoom over a candle: "Zoom keeps the candle under the cursor fixed."
 - Drag left and let go: "Pan has inertia. The view stops following live, and this button…" Click **Back to live →**.
-- Hover a candle: "The crosshair snaps to the close. The floating top-left HUD shows OHLC on row 1, and EMA 20 plus the intrabar tick path on row 2: here `high → low` shows the high came first."
+- Hover a candle: "The crosshair snaps to the close. The readout top-left shows OHLC, the EMA and the tick path: here the high came before the low."
 - Toggle **EMA 20** or **Integrity lane** in the top bar: "Each layer switch has a one-line hover explainer and toggles live with zero layout shift."
 - Click **5m**, **1h**, **1m** (the underline follows): "Timeframes are derived from 1-minute bars in the core. Switching is instant, with no refetch, and the right edge stays put."
 - *Phone view:* pinch, then a one-finger drag: "Touch works too: pinch zooms at the midpoint, and long-press shows the crosshair."

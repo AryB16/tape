@@ -7,7 +7,7 @@ import type { Series } from './series.ts';
 import type { Viewport } from './viewport.ts';
 import type { Hit } from './hit.ts';
 import { Provenance } from './types.ts';
-import type { DrawOp, FontMetrics, Layout, StyleToken } from './types.ts';
+import type { DrawOp, FontMetrics, Layout, LegendSpan, StyleToken } from './types.ts';
 
 export const TIME_AXIS_HEIGHT = 24;
 /** lane row: a 6px band with 3px of air above and below */
@@ -301,12 +301,7 @@ export function buildBase(p: BaseInput): DrawOp[] {
   return ops;
 }
 
-export interface LegendSpan {
-  text: string;
-  style: StyleToken;
-  /** keep on the same row as the next span (a label and its value never split) */
-  glue?: boolean;
-}
+export type { LegendSpan };
 
 export interface OverlayInput {
   layout: Layout;
@@ -314,7 +309,6 @@ export interface OverlayInput {
   fmt: Formatter;
   decimals: number;
   metrics: FontMetrics;
-  legend: LegendSpan[][];
   scaleReady: boolean;
   /** recently changed bars, already mapped to x; k fades 1 → 0 */
   flashes?: readonly { x0: number; x1: number; style: StyleToken; k: number }[];
@@ -322,7 +316,7 @@ export interface OverlayInput {
   laneTip?: string | null;
 }
 
-/** Crosshair + legend. Rebuilt on pointer move without touching the base layer. */
+/** Crosshair, flashes, lane tip. Rebuilt on pointer move without touching the base layer. */
 export function buildOverlay(p: OverlayInput): DrawOp[] {
   const { layout: L, hit, fmt, metrics: m } = p;
   const ops: DrawOp[] = [];
@@ -362,7 +356,18 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
     ops.push({ op: 'label', bg: 'surface2', style: 'text', font: 'label', x: tx, y: L.lane.y - 28, w: tw, h: 22, text, align: 'center' });
   }
 
-  // legend, top-left; spans wrap to a new row instead of running under the price axis
+  return ops;
+}
+
+/**
+ * The legend, top-left: the content as spans plus the same content laid out as draw ops.
+ * Spans wrap to a new row instead of running under the price axis.
+ */
+export function buildLegend(p: { layout: Layout; metrics: FontMetrics; legend: LegendSpan[][] }): { lines: LegendSpan[][]; ops: DrawOp[] } {
+  const L = p.layout;
+  const m = p.metrics;
+  const W = L.plot.w;
+  const ops: DrawOp[] = [];
   const lineH = 18;
   const right = W - 8;
   let maxW = 0;
@@ -370,7 +375,8 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
   const textOps: DrawOp[] = [];
   // short plots (small embeds, multi-chart grids) keep only the OHLC line: the chart is the point
   const compact = L.plot.h < 240;
-  (compact ? p.legend.slice(0, 1) : p.legend).forEach((line, k) => {
+  const lines = compact ? p.legend.slice(0, 1) : p.legend;
+  lines.forEach((line, k) => {
     if (k > 0) row++;
     let x = 10;
     const maxChars = Math.max(4, Math.floor((right - 10) / m.charWidth));
@@ -402,5 +408,5 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
     ops.push({ op: 'rects', style: 'surface', alpha: 0.82, xywh: [4, 6, Math.min(W - 8, maxW), (row + 1) * lineH + 8] });
     ops.push(...textOps);
   }
-  return ops;
+  return { lines, ops };
 }

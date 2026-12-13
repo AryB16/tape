@@ -129,7 +129,7 @@ A plain snapshot; changing it changes nothing.
 
 ## Architecture
 
-**The same core drives Canvas in the browser and SVG in Node; a Flutter painter is the third ([examples/flutter_painter.dart](examples/flutter_painter.dart)).** The core turns data into a `Scene`, a plain list of draw commands. `render-canvas` paints it in the browser. `render-svg` turns the identical scene into an SVG string in plain Node, with no DOM. [examples/flutter_painter.dart](examples/flutter_painter.dart) maps the same six `DrawOp` cases 1:1 onto Flutter's `CustomPainter` (`drawRect`, `drawLine`, `drawPath`, `TextPainter`, `clipRect`). The image below was produced by `npm run render:svg`; no browser was involved:
+**The same core drives Canvas in the browser and SVG in Node; a Flutter painter is the third ([examples/flutter_painter.dart](examples/flutter_painter.dart)).** The core turns data into a `Scene`, a plain list of draw commands. `render-canvas` paints it in the browser. `render-svg` turns the identical scene into an SVG string in plain Node, with no DOM. [examples/flutter_painter.dart](examples/flutter_painter.dart) maps the same six `DrawOp` cases 1:1 onto Flutter's `CustomPainter` (`drawRect`, `drawLine`, `drawPath`, `TextPainter`, `clipRect`); it is an untested sketch, since we have no Flutter build here. The legend comes in two forms: `scene.legend.ops` for painters, and `scene.legend.lines` (structured spans) for hosts that show it as native text. The browser shows it as a small DOM readout; Flutter could hand it to `Semantics`. The image below was produced by `npm run render:svg`; no browser was involved:
 
 ![Chart rendered to SVG in Node by render-svg](docs/snapshot.svg)
 

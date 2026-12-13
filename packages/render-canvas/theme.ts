@@ -31,7 +31,9 @@ export const DARK_THEME: Theme = {
     gapFill: 'rgba(255,90,110,0.06)',
     trail: 'rgba(237,238,240,0.85)',
   },
-  fontFamily: '"Manrope", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif',
+  // Monospace on purpose, fallbacks included: canvas text has no font-variant-numeric, so only a
+  // monospaced face guarantees equal-width digits (axis and price labels that don't jitter per tick).
+  fontFamily: '"DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace',
   fontSize: 12,
 };
 
@@ -59,8 +61,8 @@ export const LIGHT_THEME: Theme = {
 };
 
 export function fontFor(theme: Theme, token: FontToken): string {
-  if (token === 'tag') return `600 ${Math.round(theme.fontSize * 0.75)}px ${theme.fontFamily}`;
-  return `500 ${theme.fontSize}px ${theme.fontFamily}`;
+  if (token === 'tag') return `500 ${Math.round(theme.fontSize * 0.75)}px ${theme.fontFamily}`;
+  return `${theme.fontSize}px ${theme.fontFamily}`;
 }
 
 export type ThemeInput = 'dark' | 'light' | (Partial<Omit<Theme, 'colors'>> & { colors?: Partial<Theme['colors']> });

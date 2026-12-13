@@ -37,7 +37,7 @@ test('svg: output is deterministic across runs', () => {
 
 test('svg: short plots (small embeds) keep only the OHLC legend line', () => {
   const legend = (w: number, h: number) =>
-    fixtureModel({ width: w, height: h }).scene().overlay.filter((o) => o.op === 'text' && o.font === 'legend').map((o) => (o as { text: string }).text);
+    fixtureModel({ width: w, height: h }).scene().legend.ops.filter((o) => o.op === 'text').map((o) => (o as { text: string }).text);
   assert.ok(legend(960, 480).includes('EMA 20'));
   assert.ok(legend(390, 700).includes('EMA 20'), 'a phone keeps the full legend');
   const small = legend(296, 200);

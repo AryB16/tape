@@ -12,7 +12,7 @@ export type { Viewport, Extent } from './viewport.ts';
 export { hitTest } from './hit.ts';
 export type { Hit } from './hit.ts';
 export { Formatter, timeTicks } from './format.ts';
-export { buildBase, buildOverlay, computeLayout } from './scene.ts';
+export { buildBase, buildLegend, buildOverlay, computeLayout } from './scene.ts';
 export type { BaseInput, OverlayInput, LegendSpan, TickPath } from './scene.ts';
 export { ChartModel, DEFAULT_FEATURES } from './model.ts';
 export type { Features, ModelOptions, ModelEvent, ChartState, CrosshairInfo, ViewportInfo } from './model.ts';

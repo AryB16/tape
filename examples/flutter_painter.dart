@@ -2,6 +2,8 @@
 // Compare 1:1 with packages/render-canvas/painter.ts (browser Canvas 2D) and
 // packages/render-svg/index.ts (Node SVG). Core owns all OHLC rules, scales, and hit-testing;
 // porting to Flutter rewrites only this ~65-line painter + GestureDetector -> model.pan / zoom.
+// Pass `ops` = scene.base, then scene.overlay + scene.legend.ops (or show scene.legend.lines
+// as Text/Semantics widgets instead of painting legend.ops). Untested sketch: not compiled here.
 
 import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';

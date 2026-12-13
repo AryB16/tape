@@ -1,7 +1,10 @@
-// Self-hosted Manrope (bundled by Vite): rounded geometric sans with tabular-nums for UI and numbers.
+// Self-hosted fonts (bundled by Vite): Manrope with tabular-nums for the page chrome;
+// DM Mono for text drawn on the canvas, where tabular figures can't be switched on.
 import '@fontsource/manrope/400.css';
 import '@fontsource/manrope/500.css';
 import '@fontsource/manrope/600.css';
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
 import { createChart, resourceCounts } from '../../../packages/chart/index.ts';
 import type { Bar, Chart, ChartState, Timeframe } from '../../../packages/chart/index.ts';
 import { createFeed } from '../../../packages/feed/index.ts';

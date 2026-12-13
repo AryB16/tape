@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" font-family="&quot;Manrope&quot;, ui-rounded, &quot;SF Pro Rounded&quot;, system-ui, -apple-system, &quot;Segoe UI&quot;, sans-serif" font-size="12" font-weight="500" style="font-variant-numeric:tabular-nums">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" font-family="&quot;DM Mono&quot;, ui-monospace, &quot;SF Mono&quot;, Menlo, Consolas, monospace" font-size="12">
 <rect width="960" height="480" fill="#FFFFFF"/>
 <g id="base">
 <path d="M0 0h960v480h-960z" fill="#FFFFFF"/>
@@ -20,7 +20,7 @@
 <path d="M96 447h7v6h-7zM120 447h15v6h-15z" fill="#FF5A6E"/>
 <path d="M104 447h15v6h-15z" fill="#5AB8FF"/>
 <path d="M336 447h7v6h-7z" fill="#F2B33D"/>
-<text x="876" y="450" fill="#686E78" text-anchor="start" dominant-baseline="central" font-size="9" font-weight="600">DATA</text>
+<text x="876" y="450" fill="#686E78" text-anchor="start" dominant-baseline="central" font-size="9" font-weight="500">DATA</text>
 <path d="M868.5 0L868.5 480M0 444.5L960 444.5" fill="none" stroke="rgba(0,0,0,0.08)" stroke-width="1"/>
 <text x="876" y="386.42" fill="#686E78" text-anchor="start" dominant-baseline="central">48,000</text>
 <text x="876" y="318.67" fill="#686E78" text-anchor="start" dominant-baseline="central">48,100</text>
