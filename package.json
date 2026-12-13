@@ -13,7 +13,7 @@
   },
   "files": ["dist"],
   "scripts": {
-    "test": "node --test packages/core/test/*.test.ts",
+    "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:lib": "tsc -p tsconfig.build.json && esbuild packages/chart/iife.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tape.iife.js",
     "dev": "vite apps/demo",
