@@ -1,17 +1,62 @@
-# Tape
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img alt="Tape" src="docs/logo-light.svg" width="360">
+  </picture>
+</p>
 
-A lean candlestick chart library written from scratch: TypeScript and Canvas 2D, no chart library, no framework, no runtime dependencies. The core has no DOM. It holds the data, applies the update rules, does the scale math and builds a plain-data `Scene`. A small canvas layer paints that scene. The core runs and is tested in plain Node, and a Flutter port would reuse it and rewrite only the painter and input.
+<h3 align="center">A real-time candlestick chart library, written from scratch.</h3>
 
-- **Live demo:** https://tape-web-topaz.vercel.app (BTC/USD and ETH/USD from Twelve Data, live fault injection, runtime counters that drop to 0 after destroy())
-- **Harness:** https://tape-web-topaz.vercel.app/harness.html (the same library via a plain `<script>` tag, inside an `<iframe>`, and as four independent live instances on one page)
-- **Relay:** https://relay-production-5d11cb0a.up.railway.app/health
-- **Decisions, research, what didn't work:** [DECISIONS.md](DECISIONS.md)
+<p align="center">
+  TypeScript and Canvas 2D · no chart library · no framework · zero runtime dependencies<br>
+  A core with no DOM that runs in Node · live Twelve Data feed · built solo in one day
+</p>
 
-Three things we built that we didn't find in the tools we studied (sources in DECISIONS.md):
+<p align="center">
+  <a href="https://tape-web-topaz.vercel.app"><b>▶&nbsp; Live demo</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://tape-web-topaz.vercel.app/harness.html">Harness</a>
+  &nbsp;·&nbsp;
+  <a href="#for-judges-check-every-claim-in-5-minutes">For judges</a>
+  &nbsp;·&nbsp;
+  <a href="DECISIONS.md">Decisions</a>
+  &nbsp;·&nbsp;
+  <a href="#api">API</a>
+</p>
 
-1. **Integrity lane.** A strip under the time axis shows, per candle, whether it is original, backfilled, corrected by late data, incomplete (messages lost) or a gap. When data is patched, you can see which candles changed.
-2. **Robust autoscale.** One bad print doesn't flatten the chart. Bodies always stay in view, an outlier wick is clipped with a chevron, and its true extreme is labelled on the price axis.
-3. **Intrabar tick trail.** The real tick path is drawn inside recent candles, so you can see whether the high or the low came first.
+<p align="center">
+  <img alt="tests" src="https://img.shields.io/badge/tests-76%20passing%20in%20Node-2BD9A1?style=flat-square">
+  <img alt="bundle" src="https://img.shields.io/badge/bundle-19.4%20KB%20gzipped-5AB8FF?style=flat-square">
+  <img alt="dependencies" src="https://img.shields.io/badge/runtime%20deps-0-2BD9A1?style=flat-square">
+  <img alt="pan" src="https://img.shields.io/badge/pan-60%20fps-5AB8FF?style=flat-square">
+  <img alt="typescript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="https://tape-web-topaz.vercel.app"><img alt="Tape live: BTC/USD with the crosshair readout, the integrity lane and the fault-injection panel" src="docs/demo.png" width="920"></a>
+</p>
+
+## What you're looking at
+
+Live BTC/USD (and ETH/USD) from Twelve Data, through our relay, drawn by our own engine. Every candle is built from real ticks about once a second, and a 2-second drag-pan holds a steady 60 fps (16.7 ms per frame, none over 20 ms, measured on the live site). The panel on the right breaks the feed on purpose (duplicates, reordering, dropped minutes, disconnects, bad prints) so you can watch the chart stay correct.
+
+### Three things TradingView doesn't do (sources in [DECISIONS.md §3](DECISIONS.md#3-original-features-not-in-tradingview-or-awkward-there))
+
+| | The problem | What Tape does |
+|---|---|---|
+| **Integrity lane** | After a reconnect, candles change and you can't tell which (Zerodha, cTrader users; TradingView's own repainting doc) | A strip under the time axis marks every candle *original*, *backfilled*, *corrected*, *incomplete* or a *gap*. Hover says what changed, before and after. |
+| **Robust autoscale** | One bad print flattens the whole chart; the usual advice is a manual scale that then stops following price | Bodies always stay in view. Only a wildly out-of-scale wick is clipped, with a chevron and its true extreme labelled on the axis. |
+| **Intrabar tick trail** | OHLC hides whether the high or the low came first; TradingView guesses on historical bars | The real tick path is drawn inside recent candles, and the readout says which came first. |
+
+### Built like a library, not a page
+
+- **Six-call API**: `createChart`, `setHistory`, `pushTick`, `pushBar`, `setTimeframe`, `destroy` (plus `resize`, `on`, `getState`). Ships as ESM + `.d.ts` and as one `<script>` file.
+- **The core has no DOM.** It compiles with no DOM types, and it emits a plain-data `Scene` that a Canvas painter, an SVG renderer (in Node) and a Flutter sketch all consume.
+- **Correct under chaos.** 200 random fault mixes (360,000 ticks, 50,362 duplicates, 40,853 reorders, 29,011 drops, 908 disconnects) converge to exactly the candles a clean feed produces, on every timeframe.
+- **`destroy()` leaves nothing.** Listeners, observers, animation frames and timers all go to 0, counted live in the demo's status bar and in a test.
+- **The API key never reaches the browser.** It lives only on the relay; `npm run verify` checks that it appears in no tracked or shipped file.
+
+**Running now:** demo on Vercel, relay on Railway ([`/health`](https://relay-production-5d11cb0a.up.railway.app/health): one upstream Twelve Data socket, fanned out to every viewer). Source for both is in this repo (`apps/demo`, `server/`).
 
 ## For judges: check every claim in 5 minutes
 

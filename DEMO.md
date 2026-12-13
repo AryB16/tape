@@ -1,4 +1,6 @@
-# Demo video script (2:00)
+# Demo script (2:00)
+
+**Format, per the organisers' pages:** code freeze at 19:12 Dubai time; live demos to Twelve Data's engineers from 19:45, no slides; judged on the chart against TradingView: speed, clarity, how it feels to use. This script works as the live walk-through. Lead with the chart itself, keep `npm run verify` and DECISIONS.md §9 (questions we expect) ready for questions.
 
 ## Open before recording, in this order
 
