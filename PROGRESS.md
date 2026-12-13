@@ -34,6 +34,7 @@ Relay (Railway, project tape, service relay): https://relay-production-5d11cb0a.
   - README "For judges": one command, a DevTools paste tested against production, five live fault actions, a criteria → evidence table
   - DECISIONS §9 Questions we expect, §10 Known limits (incl. a DST tick-alignment limit found while writing)
   - DEMO.md opens on `npm run verify`
+- Front-end pass (18:20–18:33, core and backend frozen): Manrope back on the canvas with equal-width digits enforced in the painter (DECISIONS corrects the earlier DM Mono reasoning); Tape favicon; Faults panel with group captions, cards and visible expected results; grid lines 4% → 7%; first-visit welcome card over the chart (X, Esc or first touch closes it; `#intro` shows it again). Deployed 18:33.
 - Tests: 76 passing (`npm test`); `npm run verify` all green
 
 ## Next step

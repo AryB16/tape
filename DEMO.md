@@ -15,7 +15,7 @@
 
 **Terminal:** repo root, large font, `npm run verify` typed but not run. Run it once beforehand so the build is warm (it takes about 4 s).
 
-Before you start: click **Faults** in the top bar to close the Faults list, click the chart once and press **End** so it follows live. Keep the 30 px telemetry bar at the bottom in frame the whole time: it is the scoreboard.
+Before you start: open tab 1 as `https://tape-web-topaz.vercel.app/#intro` so the welcome card shows (a first-time judge sees it too). Say its first line over the opening shot, then close it with its ×. Then click **Faults** in the top bar to close the Faults list, click the chart once and press **End** so it follows live. Keep the 30 px telemetry bar at the bottom in frame the whole time: it is the scoreboard.
 
 ---
 
