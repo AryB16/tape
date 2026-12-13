@@ -32,7 +32,7 @@ Reference feel: the density and seriousness of a professional terminal, with the
 
 Terse, sentence case, no exclamation marks. Status words: `Live`, `Stale`, `Offline`, `Reconnecting`. Buttons say what they do: `Copy`, `Copy agent link`, `Ask Gemini`, `Back to live`. Toasts are one line: "Connection lost · reconnecting", "Back live · 3 bars backfilled". The product name `Tape` appears once, small, top-left.
 
-## 3. Tokens
+## 3. Colours & typography
 
 | Token | Value | Use |
 |---|---|---|
@@ -42,17 +42,17 @@ Terse, sentence case, no exclamation marks. Status words: `Live`, `Stale`, `Offl
 | `--border` | `rgba(255,255,255,0.06)` | every divider and hairline |
 | `--text` | `#EDEEF0` | values, primary text |
 | `--text-2` | `#9BA1AB` | labels, secondary text |
-| `--text-3` | `#5E6570` | axis labels, hints, gridline-level text only (not for essential info) |
+| `--text-3` | `#7D838E` | axis labels, legend labels, hints (4.9:1 on `--surface`, 4.6:1 on `--surface-2`: passes WCAG AA) |
 | `--accent` | `#5B8CFF` | selection, focus ring, EMA line, links |
 | `--up` | `#1FC07F` | up candles, positive deltas |
 | `--down` | `#F0525E` | down candles, negative deltas |
 | `--warn` | `#F5A524` | Stale status only |
 
-Register for Tailwind v4 in `src/index.css`: raw values as CSS variables in `:root`, then map them in `@theme inline` as `--color-bg: var(--bg)`, `--color-surface: var(--surface)`, `--color-surface-2: var(--surface-2)`, `--color-border: var(--border)`, `--color-text: var(--text)`, `--color-text-2: var(--text-2)`, `--color-text-3: var(--text-3)`, `--color-accent: var(--accent)`, `--color-up: var(--up)`, `--color-down: var(--down)`, `--color-warn: var(--warn)`. Fonts: `--font-sans: "Geist Variable"`, `--font-mono: "Geist Mono Variable"`.
+Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas renderer mirrors them in `packages/render-canvas/theme.ts`.
 
 **Geometry:** 4/8px spacing grid only · radius 10px on controls, 14px on the drawer and popovers, 0 on the main layout (edge to edge) · hairlines are exactly 1px `--border`.
 
-**Type:** Geist for UI; Geist Mono with `font-variant-numeric: tabular-nums` on every price, delta, timestamp, OHLC value and latency readout. Scale: 12 / 13 / 15 / 20 / 32px (32 = hero price only). Weights: 400 and 500 only; 600 for the hero price.
+**Type:** Manrope for UI text (`font-variant-numeric: tabular-nums` wherever it shows a number); DM Mono for every number: prices, deltas, timestamps, axes, OHLC values, counters. Both self-hosted via @fontsource. Scale: 12 / 13 / 15 / 20 / 32px (32 = hero price only). Weights: 400 and 500; Manrope 600 only for emphasis (DM Mono tops out at 500, so the hero price is 500).
 
 ## 4. Materials
 

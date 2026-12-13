@@ -273,7 +273,8 @@ export function buildBase(p: BaseInput): DrawOp[] {
       ops.push({ op: 'text', style: 'text3', font: 'axis', x: pa.x + 8, y, text: fmt.price(val, Math.max(pt.decimals, 0)), align: 'left', baseline: 'middle' });
     }
   }
-  for (const t of tt.ticks) {
+  // no data yet: no time labels either (they would label an arbitrary span)
+  for (const t of s.length ? tt.ticks : []) {
     const x = X(t / tf);
     if (x < 20 || x > W - 20) continue;
     const local = t + off;
@@ -374,7 +375,9 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
     line.forEach((span, j) => {
       const text = span.text.length > maxChars ? span.text.slice(0, maxChars - 1) + '…' : span.text;
       const w = text.length * m.charWidth;
-      const next = span.glue && line[j + 1] ? (line[j + 1].text.length + 1) * m.charWidth : 0;
+      // keep a label with its value, unless the pair can't fit on one row anyway
+      const nextW = span.glue && line[j + 1] ? (Math.min(line[j + 1].text.length, maxChars) + 1) * m.charWidth : 0;
+      const next = 10 + w + nextW <= right ? nextW : 0;
       if (x > 10 && x + w + next > right) {
         row++;
         x = 10;

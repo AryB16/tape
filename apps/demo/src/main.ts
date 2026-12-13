@@ -1,3 +1,9 @@
+// Self-hosted fonts (bundled by Vite): Manrope for UI text, DM Mono for every number.
+import '@fontsource/manrope/400.css';
+import '@fontsource/manrope/500.css';
+import '@fontsource/manrope/600.css';
+import '@fontsource/dm-mono/400.css';
+import '@fontsource/dm-mono/500.css';
 import { createChart, resourceCounts } from '../../../packages/chart/index.ts';
 import type { Bar, Chart, ChartState, Timeframe } from '../../../packages/chart/index.ts';
 import { createFeed } from '../../../packages/feed/index.ts';

@@ -5,13 +5,13 @@
   --border: rgba(255, 255, 255, 0.06);
   --text: #edeef0;
   --text-2: #9ba1ab;
-  --text-3: #5e6570;
+  --text-3: #7d838e;
   --accent: #5b8cff;
   --up: #1fc07f;
   --down: #f0525e;
   --warn: #f5a524;
-  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --fast: 120ms;
   --base: 180ms;
   --slow: 260ms;
@@ -22,7 +22,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 400 13px/1.4 var(--font-sans); -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 400 13px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 button, select { font: inherit; color: inherit; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .spacer { flex: 1; }
@@ -37,7 +37,7 @@ button, select { font: inherit; color: inherit; }
 .symbol .chev { position: absolute; right: 2px; color: var(--text-2); pointer-events: none; }
 .symbol select { appearance: none; background: transparent; border: 0; padding: 4px 16px 4px 0; font-weight: 500; font-size: 15px; cursor: pointer; }
 .symbol select option { background: var(--surface-2); }
-.price { font-size: 32px; font-weight: 600; line-height: 1; min-width: 7.5ch; transition: color 250ms var(--ease); }
+.price { font-size: 32px; font-weight: 500; line-height: 1; min-width: 7.5ch; transition: color 250ms var(--ease); }
 .price.up { color: var(--up); transition: none; }
 .price.down { color: var(--down); transition: none; }
 .delta { font-size: 13px; white-space: nowrap; flex: none; }

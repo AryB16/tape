@@ -166,3 +166,11 @@ test('price axis: a tick label under the last-price label is hidden', () => {
   assert.ok(ticks.length > 3);
   for (const t of ticks) assert.ok(Math.abs(t.y - ly) >= 20, `tick at ${t.y} collides with last price at ${ly}`);
 });
+
+test('empty chart draws no time labels until data arrives', () => {
+  const { m } = make();
+  const sc = m.scene();
+  const ta = sc.layout.timeAxis;
+  const labels = sc.base.filter((o) => o.op === 'text' && o.y === ta.y + ta.h / 2 && o.x < ta.w);
+  assert.equal(labels.length, 0);
+});
