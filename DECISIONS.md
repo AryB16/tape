@@ -155,3 +155,41 @@ All in `packages/core/store.ts`, each with a test in `packages/core/test/store.t
 | Bundle | esbuild IIFE, minified (`npm run verify` measures it) | 55 KB, 19.4 KB gzipped, no dependencies |
 
 We could not get honest rAF frame times from the automated browser: its pane was hidden, so the browser throttled animation frames. The numbers above time the same work synchronously instead. Frame pacing on a real device is still worth checking by hand.
+
+## 9. Questions we expect
+
+Short answers; the reasoning behind each is in the sections above.
+
+**How do you know the update rules are right, and not just tested on the cases you thought of?** Each rule has a unit test (§5). On top of those, `packages/testing/test/chaos.test.ts` throws 200 random fault mixes at the core: 360,000 ticks, 50,362 duplicates, 40,853 reorders, 29,011 drops and 908 disconnects. It heals the losses with the feed's backfill protocol and then compares every bar on all four timeframes with a clean run. All 200 converge. With healing switched off, the test fails on its first seed, so it can fail. Its predecessor, the property test, found a real bug (§7, first entry).
+
+**Why Canvas 2D, not SVG or WebGL?** SVG costs a DOM node per candle. WebGL buys headroom we don't need: a full rebuild and paint takes 0.3–0.5 ms at the median (§8), and WebGL brings context loss and shaders a Flutter port can't reuse. We do ship an SVG renderer, but for snapshots and as the portability proof, not for live use.
+
+**Why does a tick's receive time decide the order within a minute?** Twelve Data's tick timestamps are floored to the minute (observed, §5). Without receive time, open, close and the tick trail inside a minute would be arbitrary. The relay stamps `receivedAt` on arrival. Its blind spot: a tick the *provider* delivers late can't be ordered. So for a minute that is already closed, a late tick may widen the high and low, but it never moves the open or close.
+
+**Why number messages on the relay, when the data has timestamps?** Timestamp plus price can't tell a duplicate from two real trades at the same price, and it can't see a lost message at all. A per-symbol `seq` does both: a repeat is a duplicate, and a jump is a loss. It starts at boot time in microseconds, so it still increases after a relay restart. The restart shows up as a jump of unknown size and triggers a backfill.
+
+**Why never fill a gap with a flat candle?** A flat candle at the previous close claims the price didn't move, which is a claim about the market we can't make. An empty slot with a lane mark says what we know: no data arrived. On crypto, which trades around the clock, every empty slot is a data problem, which is also why the axis keeps continuous time slots (§4).
+
+**Doesn't backfill rewrite history behind the user's back?** It does rewrite it, but never silently. The REST bar is authoritative because it aggregates every trade, whereas the stream is sampled. When it differs from the bar we built live, the bar turns amber in the lane, the legend shows the values before and after, and a `correction` event fires.
+
+**What breaks at 100 symbols?** Not the library: instances share nothing (no global cache, registry or socket), and each holds 13 listeners and 1 observer while it lives. The harness runs four from one socket. The limits are upstream: one Twelve Data WebSocket on our plan, its symbol quota, and 100 canvases repainting on the main thread. At that scale we would share one rAF across instances and move the core into a Worker, which is possible because it has no DOM.
+
+**Why not run the core in a Web Worker now?** At one tick a second, a scene build takes well under a millisecond. A Worker would add message passing and a copy of the Scene each frame to save time we don't spend. The core is ready for it (no DOM, plain-data Scene), so it's a wiring decision, not a redesign.
+
+**What can you not protect in the browser?** Anything the browser receives can be read by its user: the bars, the ticks, the Scene. Private fields keep the series out of `window` and the DOM, which stops accidental leaks and casual scraping, not a determined user with DevTools. The only real secret, the API key, never reaches the browser: it lives in the relay's Railway environment, and `npm run verify` checks it is in no tracked or shipped file.
+
+**Is the Flutter claim real?** The core is: it compiles with no DOM types, runs in Node, and a second renderer (SVG) paints the same `Scene` byte for byte in tests. `examples/flutter_painter.dart` shows the painter side and has never been compiled. The honest claim: a port rewrites the painter and input, and translates the core's TypeScript to Dart 1:1, because it uses columnar arrays, no closures over the DOM and no library types.
+
+**Why only one indicator?** The task asks for a focused set built reliably. EMA shows the hard part, incremental recompute from the first changed bar after a correction, and it is tested against a full recompute. More indicators would be breadth without new proof.
+
+**What would you cut, and what would you do next?** Next: a session calendar for equities (nights shown as empty slots today, §4), a shared frame loop across instances, and running the Flutter sketch for real. We already cut drawing tools, multiple panes and alerts on purpose (§3, Rejected).
+
+## 10. Known limits (not hidden, not yet fixed)
+
+- **The chaos test simulates the feed's protocol; it doesn't run `packages/feed` itself.** The healing it uses (backfill from one bucket before the loss, retry once the open minute closes) mirrors the feed adapter in synchronous form, driven by tick time instead of timers. The adapter's own code is tested separately with a fake socket and fake REST in `packages/feed/test`.
+- **Frame pacing is not measured on a real device.** The automated browser throttled animation frames, so §8 times the same work synchronously instead.
+- **A daylight-saving switch inside the visible range.** Labels are correct, because `Intl` formats each timestamp, but tick *alignment* uses the UTC offset at the right edge of the view. Ticks on the far side of the switch land an hour off the round hour. That doesn't matter for UTC+4 or for crypto viewed in UTC; it would for New York across a weekend in March.
+- **Half-hour time zones.** Hourly bars are UTC-aligned, so in UTC+5:30 they start at :30 local (§6, Time zone).
+- **The Flutter example has never been compiled.**
+- **One upstream connection** on the relay's free plan, shared by every viewer of the demo. If it drops, every viewer sees the reconnect at once.
+- **Twelve Data's stream is sampled** (about one price a second), so live-built candles almost always differ slightly from REST candles. The chart shows that as corrections rather than hiding it, but a busy reconnect paints a lot of amber.
