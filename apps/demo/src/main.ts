@@ -177,8 +177,17 @@ el.tf.addEventListener('click', (e) => {
   if (!b?.dataset.tf) return;
   timeframe = b.dataset.tf as Timeframe;
   for (const x of el.tf.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
+  placeThumb();
   chart?.setTimeframe(timeframe);
 });
+
+/** the segmented control's thumb sits under the checked segment (transform only) */
+function placeThumb(): void {
+  const on = el.tf.querySelector<HTMLElement>('[aria-checked="true"]');
+  const thumb = el.tf.querySelector<HTMLElement>('.seg-thumb');
+  if (on && thumb) thumb.style.setProperty('--x', `${on.offsetLeft - 2}px`);
+}
+placeThumb();
 
 document.querySelectorAll<HTMLButtonElement>('[data-feature]').forEach((b) =>
   b.addEventListener('click', () => {
@@ -310,6 +319,9 @@ el.destroyBtn.addEventListener('click', () => {
 
 // ---------------- readouts ----------------
 
+const int = new Intl.NumberFormat('en-US');
+const stat = (n: number, label: string) => `<span><b>${int.format(n)}</b> ${label}</span>`;
+
 function log(kind: string, text: string): void {
   const li = document.createElement('li');
   li.dataset.kind = kind;
@@ -325,12 +337,16 @@ function log(kind: string, text: string): void {
 setInterval(() => {
   const r = resourceCounts();
   const total = r.listeners + r.observers + r.frames + r.timers;
-  el.resources.className = `readout mono${total === 0 ? ' zero' : ''}`;
-  el.resources.innerHTML = `<b>${r.listeners}</b> listeners · <b>${r.observers}</b> observer · <b>${r.frames}</b> frames · <b>${r.timers}</b> timers`;
+  el.resources.classList.toggle('zero', total === 0);
+  for (const dd of el.resources.querySelectorAll<HTMLElement>('dd')) {
+    const v = String(r[dd.dataset.k as keyof typeof r]);
+    if (dd.textContent !== v) dd.textContent = v;
+  }
   const s = stateOrNull();
-  el.stats.textContent = s
-    ? `${s.baseBars} bars · ${s.stats.duplicates} dup · ${s.stats.corrections} corr · ${s.stats.seqJumps} jumps · ${s.gaps.length} gaps`
-    : 'destroyed';
+  const html = s
+    ? stat(s.baseBars, 'bars') + stat(s.stats.duplicates, 'dup') + stat(s.stats.corrections, 'corr') + stat(s.stats.seqJumps, 'jumps') + stat(s.gaps.length, 'gaps')
+    : '<span>destroyed</span>';
+  if (el.stats.innerHTML !== html) el.stats.innerHTML = html;
 }, 500);
 
 void boot(el.symbol.value);

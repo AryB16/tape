@@ -124,3 +124,45 @@ test('scene is plain data (serialisable): what a non-browser painter receives', 
   const round = JSON.parse(JSON.stringify(sc));
   assert.equal(round.base.length, sc.base.length);
 });
+
+test('integrity lane: runs merge into solid bands, and a corrected bar breaks the run', () => {
+  const { m } = make();
+  m.setHistory(hist(400));
+  const before = countRects(m.scene().base, 'laneOriginal');
+  assert.equal(before, 1, 'all-original visible range is one band, not one dash per bar');
+  const b = hist(400)[390];
+  m.pushBar({ ...b, high: b.high + 1 });
+  const sc = m.scene().base;
+  assert.equal(countRects(sc, 'laneCorrected'), 1);
+  assert.equal(countRects(sc, 'laneOriginal'), 2, 'band split around the corrected bar');
+  assert.ok(sc.some((o) => o.op === 'text' && o.text === 'DATA'), 'lane is labelled in the axis gutter');
+});
+
+test('change flash: a corrected bar is highlighted on the overlay, then fades out without a clock in core', () => {
+  const { m } = make();
+  m.setHistory(hist(400));
+  m.scene();
+  assert.equal(m.flashing, false, 'loading history does not flash');
+  const b = hist(400)[395];
+  m.pushBar({ ...b, close: b.close + 0.2, high: Math.max(b.high, b.close + 0.2) });
+  assert.equal(m.flashing, true);
+  const flash = (ops: DrawOp[]) => ops.filter((o) => o.op === 'rects' && o.style === 'laneCorrected');
+  const a0 = (flash(m.scene().overlay)[0] as { alpha: number }).alpha;
+  assert.ok(m.stepFlashes(700));
+  const a1 = (flash(m.scene().overlay)[0] as { alpha: number }).alpha;
+  assert.ok(a1 < a0, 'fades');
+  assert.equal(m.stepFlashes(800), false, 'gone after FLASH_MS');
+  assert.equal(flash(m.scene().overlay).length, 0);
+});
+
+test('price axis: a tick label under the last-price label is hidden', () => {
+  const { m } = make();
+  m.setHistory(hist(400));
+  const sc = m.scene();
+  const lab = sc.base.find((o) => o.op === 'label' && (o.bg === 'up' || o.bg === 'down')) as { y: number; h: number };
+  const ly = lab.y + lab.h / 2;
+  const axisX = sc.layout.priceAxis.x + 8;
+  const ticks = sc.base.filter((o) => o.op === 'text' && o.x === axisX && o.text !== 'DATA') as { y: number }[];
+  assert.ok(ticks.length > 3);
+  for (const t of ticks) assert.ok(Math.abs(t.y - ly) >= 20, `tick at ${t.y} collides with last price at ${ly}`);
+});

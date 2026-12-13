@@ -22,7 +22,8 @@ export const DARK_THEME: Theme = {
     down: '#F0525E',
     warn: '#F5A524',
     crosshair: '#5E6570',
-    laneOriginal: 'rgba(255,255,255,0.10)',
+    laneOriginal: 'rgba(255,255,255,0.16)',
+    lanePartial: 'rgba(255,255,255,0.07)',
     laneBackfill: '#5B8CFF',
     laneCorrected: '#F5A524',
     laneGap: '#F0525E',
@@ -48,7 +49,8 @@ export const LIGHT_THEME: Theme = {
     crosshair: '#8A909A',
     up: '#0E9F66',
     down: '#D93A47',
-    laneOriginal: 'rgba(0,0,0,0.10)',
+    laneOriginal: 'rgba(0,0,0,0.14)',
+    lanePartial: 'rgba(0,0,0,0.04)',
     gapFill: 'rgba(217,58,71,0.06)',
     trail: 'rgba(20,22,26,0.8)',
   },
@@ -56,7 +58,8 @@ export const LIGHT_THEME: Theme = {
   fontSize: 12,
 };
 
-export function fontFor(theme: Theme, _token: FontToken): string {
+export function fontFor(theme: Theme, token: FontToken): string {
+  if (token === 'tag') return `500 ${Math.round(theme.fontSize * 0.75)}px ${theme.fontFamily}`;
   return `${theme.fontSize}px ${theme.fontFamily}`;
 }
 

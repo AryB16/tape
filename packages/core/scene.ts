@@ -10,7 +10,9 @@ import { Provenance } from './types.ts';
 import type { DrawOp, FontMetrics, Layout, StyleToken } from './types.ts';
 
 export const TIME_AXIS_HEIGHT = 24;
-export const LANE_HEIGHT = 8;
+/** lane row: a 6px band with 3px of air above and below */
+export const LANE_HEIGHT = 12;
+const LANE_BAND = 6;
 
 /**
  * Where everything goes. The price-axis width only depends on `priceChars`, which the model
@@ -199,50 +201,75 @@ export function buildBase(p: BaseInput): DrawOp[] {
   ops.push({ op: 'unclip' });
 
   // --- data-integrity lane ---
+  // Runs of bars with the same provenance merge into one solid band, so the lane reads as a
+  // status strip rather than a dashed line; a 1px break separates different statuses.
   if (L.lane && s.length && p.to > p.from) {
     const lane = L.lane;
-    const w = Math.max(1, sp > 4 ? sp - 1 : sp);
-    const y = lane.y + 2;
-    const h = lane.h - 3;
+    const y = lane.y + (lane.h - LANE_BAND) / 2;
+    const brk = sp > 3 ? 1 : 0;
     const buckets: Partial<Record<StyleToken, number[]>> = {};
-    const add = (style: StyleToken, x: number, ww: number, yy = y, hh = h) => {
-      (buckets[style] ??= []).push(x, yy, ww, hh);
+    let runStyle: StyleToken | null = null;
+    let runFrom = 0;
+    let runTo = 0;
+    const flush = () => {
+      if (runStyle === null) return;
+      const x0 = X(runFrom - 0.5);
+      const x1 = X(runTo + 0.5);
+      (buckets[runStyle] ??= []).push(x0, y, Math.max(1, x1 - x0 - brk), LANE_BAND);
+      runStyle = null;
+    };
+    const extend = (style: StyleToken, from: number, to: number) => {
+      if (runStyle === style && from === runTo + 1) {
+        runTo = to;
+        return;
+      }
+      flush();
+      runStyle = style;
+      runFrom = from;
+      runTo = to;
     };
     for (let i = p.from; i < p.to; i++) {
       const slot = s.time[i] / tf;
-      const cx = X(slot);
       if (i > 0) {
         const prev = s.time[i - 1] / tf;
-        if (slot - prev > 1) {
-          const x0 = X(prev + 0.5);
-          add('laneGap', x0, X(slot - 0.5) - x0);
-        }
+        if (slot - prev > 1) extend('laneGap', prev + 1, slot - 1);
       }
       const f = s.flags[i];
       const style: StyleToken =
         f & Provenance.dropped
           ? 'laneDropped'
           : f & Provenance.corrected
-          ? 'laneCorrected'
-          : f & Provenance.backfill
-            ? 'laneBackfill'
-            : f & Provenance.partial
-              ? 'laneGap'
-              : 'laneOriginal';
-      if (style === 'laneGap') add(style, cx - w / 2, w, y + h / 2, h / 2);
-      else add(style, cx - w / 2, w);
+            ? 'laneCorrected'
+            : f & Provenance.backfill
+              ? 'laneBackfill'
+              : f & Provenance.partial
+                ? 'lanePartial'
+                : 'laneOriginal';
+      extend(style, slot, slot);
     }
+    flush();
     for (const [style, xywh] of Object.entries(buckets)) ops.push({ op: 'rects', style: style as StyleToken, xywh: xywh! });
+    // row label in the price-axis gutter, so the strip reads as a feature with a name
+    ops.push({ op: 'text', style: 'text3', font: 'tag', x: L.priceAxis.x + 8, y: lane.y + lane.h / 2, text: 'DATA', align: 'left', baseline: 'middle' });
   }
 
   // --- axes ---
   const pa = L.priceAxis;
   const ta = L.timeAxis;
   ops.push({ op: 'segments', style: 'border', width: 1, xy: [pa.x + 0.5, 0, pa.x + 0.5, L.height, 0, H + 0.5, L.width, H + 0.5] });
+  // labels pinned to the price axis; a tick label under one of them is hidden, not overdrawn
+  const pinned: number[] = [];
+  if (ps && s.length) {
+    const yl = Y(s.close[s.length - 1]);
+    if (yl >= -10 && yl <= H + 10) pinned.push(Math.min(H - 10, Math.max(10, yl)));
+    if (p.scale?.clippedHigh) pinned.push(9);
+    if (p.scale?.clippedLow) pinned.push(H - 9);
+  }
   if (pt && ps) {
     for (const val of pt.ticks) {
       const y = Y(val);
       if (y < 8 || y > H - 8) continue;
+      if (pinned.some((py) => Math.abs(py - y) < 20)) continue;
       ops.push({ op: 'text', style: 'text3', font: 'axis', x: pa.x + 8, y, text: fmt.price(val, Math.max(pt.decimals, 0)), align: 'left', baseline: 'middle' });
     }
   }
@@ -288,6 +315,10 @@ export interface OverlayInput {
   metrics: FontMetrics;
   legend: LegendSpan[][];
   scaleReady: boolean;
+  /** recently changed bars, already mapped to x; k fades 1 → 0 */
+  flashes?: readonly { x0: number; x1: number; style: StyleToken; k: number }[];
+  /** what happened to the bar under the pointer, when the pointer is on the lane */
+  laneTip?: string | null;
 }
 
 /** Crosshair + legend. Rebuilt on pointer move without touching the base layer. */
@@ -296,6 +327,19 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
   const ops: DrawOp[] = [];
   const W = L.plot.w;
   const H = L.plot.h;
+  // change flash: a tinted column over the candles plus a full-height lane block, so a fault's
+  // effect is visible where it lands; fades out over about a second
+  if (p.flashes?.length) {
+    for (const f of p.flashes) {
+      // at least 14px wide, so a single 1-minute bar is still easy to spot
+      const pad = Math.max(0, (14 - (f.x1 - f.x0)) / 2);
+      const x0 = Math.max(0, f.x0 - pad);
+      const x1 = Math.min(W, f.x1 + pad);
+      if (x1 <= x0) continue;
+      ops.push({ op: 'rects', style: f.style, alpha: 0.24 * f.k, xywh: [x0, 0, x1 - x0, H] });
+      if (L.lane) ops.push({ op: 'rects', style: f.style, alpha: f.k, xywh: [x0, L.lane.y, x1 - x0, L.lane.h] });
+    }
+  }
   if (hit && p.scaleReady && hit.x >= 0 && hit.x <= W) {
     const x = Math.round(hit.x) + 0.5;
     const y = Math.round(hit.y) + 0.5;
@@ -308,6 +352,13 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
     const tw = t.length * m.charWidth + 16;
     const tx = Math.min(W - tw, Math.max(0, hit.x - tw / 2));
     ops.push({ op: 'label', bg: 'surface2', style: 'text', font: 'label', x: tx, y: L.timeAxis.y + 2, w: tw, h: L.timeAxis.h - 4, text: t, align: 'center' });
+  }
+
+  if (p.laneTip && hit && L.lane) {
+    const text = p.laneTip;
+    const tw = Math.min(W - 8, text.length * m.charWidth + 16);
+    const tx = Math.min(W - 4 - tw, Math.max(4, hit.x - tw / 2));
+    ops.push({ op: 'label', bg: 'surface2', style: 'text', font: 'label', x: tx, y: L.lane.y - 28, w: tw, h: 22, text, align: 'center' });
   }
 
   // legend, top-left; spans wrap to a new row instead of running under the price axis

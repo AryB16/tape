@@ -121,10 +121,11 @@ export type StyleToken =
   | 'laneCorrected'
   | 'laneGap'
   | 'laneDropped'
+  | 'lanePartial'
   | 'gapFill'
   | 'trail';
 
-export type FontToken = 'axis' | 'legend' | 'label';
+export type FontToken = 'axis' | 'legend' | 'label' | 'tag';
 
 export type DrawOp =
   /** many axis-aligned rectangles, packed as x,y,w,h,x,y,w,h... */

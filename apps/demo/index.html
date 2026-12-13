@@ -19,6 +19,7 @@
             <option>BTC/USD</option>
             <option>ETH/USD</option>
           </select>
+          <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </label>
         <span class="price mono" id="price">–</span>
         <span class="delta mono" id="delta"></span>
@@ -28,57 +29,88 @@
 
       <nav class="toolbar" aria-label="Chart controls">
         <div class="seg" id="tf" role="radiogroup" aria-label="Timeframe">
+          <span class="seg-thumb" aria-hidden="true"></span>
           <button role="radio" data-tf="1m" aria-checked="true">1m</button>
           <button role="radio" data-tf="5m" aria-checked="false">5m</button>
           <button role="radio" data-tf="15m" aria-checked="false">15m</button>
           <button role="radio" data-tf="1h" aria-checked="false">1h</button>
         </div>
-        <div class="toggles">
-          <button class="chip" data-feature="integrityLane" aria-pressed="true">Integrity lane</button>
-          <button class="chip" data-feature="robustAutoscale" aria-pressed="true">Robust scale</button>
-          <button class="chip" data-feature="tickTrail" aria-pressed="true">Tick trail</button>
-          <button class="chip" data-feature="ema" aria-pressed="true">EMA 20</button>
+        <div class="group overlays" role="group" aria-labelledby="overlaysLabel">
+          <span class="group-label" id="overlaysLabel">Overlays</span>
+          <button class="toggle" data-feature="integrityLane" aria-pressed="true"><i aria-hidden="true"></i>Integrity lane</button>
+          <button class="toggle" data-feature="robustAutoscale" aria-pressed="true"><i aria-hidden="true"></i>Robust scale</button>
+          <button class="toggle" data-feature="tickTrail" aria-pressed="true"><i aria-hidden="true"></i>Tick trail</button>
+          <button class="toggle" data-feature="ema" aria-pressed="true"><i aria-hidden="true"></i>EMA 20</button>
         </div>
         <span class="spacer"></span>
-        <span class="readout mono" id="resources" title="Listeners, observers, animation frames and timers held by the chart right now">–</span>
-        <a class="chip" href="/harness.html">Harness</a>
+        <a class="chip" id="harnessLink" href="/harness.html">Harness</a>
         <button class="chip" id="faultsBtn" aria-expanded="false" aria-controls="faults">Fault injection</button>
       </nav>
 
       <main class="stage">
         <div id="chart" class="chart"></div>
-        <aside class="faults" id="faults" hidden>
-          <div class="faults-head">
+        <aside class="faults" id="faults" aria-label="Fault injection" hidden>
+          <div class="panel-head">
             <span>Fault injection</span>
-            <button class="icon" id="faultsClose" aria-label="Close">✕</button>
+            <button class="icon" id="faultsClose" aria-label="Close">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+            </button>
           </div>
-          <p class="hint">Each button breaks the live feed the way real networks do. The chart must stay correct; the lane under the time axis shows what happened to each candle.</p>
-          <div class="fault-grid">
-            <button data-fault="dup">Duplicate next 5 ticks</button>
-            <button data-fault="reorder">Reorder next 4 ticks</button>
-            <button data-fault="late-tick">Late tick into an older bar</button>
-            <button data-fault="late-bar">Provider corrects an old bar</button>
-            <button data-fault="drop">Drop messages for 75 s</button>
-            <button data-fault="disconnect">Force disconnect</button>
-            <button data-fault="spike">Bad print (spike)</button>
-            <button data-fault="replay">Replay last 30 bars</button>
+          <p class="hint">Break the live feed the way networks do. Changed candles flash on the chart; the DATA lane keeps the record.</p>
+
+          <div class="fault-groups">
+            <div class="fgroup" role="group" aria-labelledby="gOrder">
+              <span class="group-label" id="gOrder">Order</span>
+              <div class="fbtns">
+                <button data-fault="dup">Duplicate ×5</button>
+                <button data-fault="reorder">Reorder ×4</button>
+                <button data-fault="replay">Replay 30</button>
+              </div>
+            </div>
+            <div class="fgroup" role="group" aria-labelledby="gLoss">
+              <span class="group-label" id="gLoss">Loss</span>
+              <div class="fbtns">
+                <button data-fault="drop">Drop 75 s</button>
+                <button data-fault="disconnect">Disconnect</button>
+              </div>
+            </div>
+            <div class="fgroup" role="group" aria-labelledby="gValues">
+              <span class="group-label" id="gValues">Values</span>
+              <div class="fbtns">
+                <button data-fault="late-tick">Late tick</button>
+                <button data-fault="late-bar">Provider fix</button>
+                <button data-fault="spike">Spike</button>
+              </div>
+            </div>
           </div>
-          <div class="legend">
+
+          <div class="legend" aria-label="DATA lane key">
             <span><i class="k-orig"></i>Original</span>
             <span><i class="k-back"></i>Backfilled</span>
             <span><i class="k-corr"></i>Corrected</span>
             <span><i class="k-drop"></i>Incomplete</span>
             <span><i class="k-gap"></i>Gap</span>
           </div>
-          <div class="log-head">
-            <span>Events</span>
-            <span class="mono stats" id="stats"></span>
-          </div>
-          <ol class="log mono" id="log" aria-live="polite"></ol>
-          <div class="lifecycle">
-            <button id="destroyBtn">Destroy chart</button>
-            <span class="hint">The counter in the toolbar must read 0 after destroy.</span>
-          </div>
+
+          <section class="events">
+            <h2 class="sec-head">Events</h2>
+            <div class="stats mono" id="stats"></div>
+            <ol class="log mono" id="log" aria-live="polite"></ol>
+          </section>
+
+          <section class="runtime">
+            <h2 class="sec-head">Runtime</h2>
+            <dl class="counters mono" id="resources" title="Held by the chart right now">
+              <div><dt>Listeners</dt><dd data-k="listeners">–</dd></div>
+              <div><dt>Observers</dt><dd data-k="observers">–</dd></div>
+              <div><dt>Frames</dt><dd data-k="frames">–</dd></div>
+              <div><dt>Timers</dt><dd data-k="timers">–</dd></div>
+            </dl>
+            <div class="lifecycle">
+              <button id="destroyBtn">Destroy chart</button>
+              <span class="hint">Every counter reads 0 after destroy().</span>
+            </div>
+          </section>
         </aside>
       </main>
     </div>

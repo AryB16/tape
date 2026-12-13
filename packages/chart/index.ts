@@ -67,6 +67,7 @@ class TapeChart implements Chart {
   #destroyed = false;
   #fixed: { w?: number; h?: number } = {};
   #dispatching = false;
+  #flashing = false;
   /** `options.height`, the size resize() returns to when called without one */
   #height: number | undefined;
 
@@ -83,6 +84,7 @@ class TapeChart implements Chart {
         timeZone: opts.timeZone,
         locale: opts.locale,
         features: opts.features as Features | undefined,
+        reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
       },
       (e) => this.#dispatch(e),
     );
@@ -205,6 +207,11 @@ class TapeChart implements Chart {
     fn();
     const d = this.#model.dirty;
     if (d.base || d.overlay) this.#sched.request();
+    // changed bars glow briefly; the loop ends by itself when the last highlight has faded
+    if (this.#model.flashing && !this.#flashing) {
+      this.#flashing = true;
+      this.#sched.animate((dt) => (this.#flashing = this.#model.stepFlashes(dt)));
+    }
   }
 
   #applySize(w: number, h: number): void {

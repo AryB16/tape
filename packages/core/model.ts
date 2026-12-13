@@ -9,12 +9,12 @@ import { hitTest } from './hit.ts';
 import type { Hit } from './hit.ts';
 import { buildBase, buildOverlay, computeLayout } from './scene.ts';
 import type { LegendSpan, TickPath } from './scene.ts';
-import { visibleSlots } from './timescale.ts';
+import { slotToX, visibleSlots } from './timescale.ts';
 import * as VP from './viewport.ts';
 import type { Extent, Viewport } from './viewport.ts';
 import type { Series } from './series.ts';
 import { Provenance, TF_SECONDS, TIMEFRAMES } from './types.ts';
-import type { Bar, BarSource, Correction, DrawOp, FontMetrics, Gap, Layout, Scene, StoreStats, Tick, Timeframe } from './types.ts';
+import type { Bar, BarSource, Correction, DrawOp, FontMetrics, Gap, Layout, Scene, StoreStats, StyleToken, Tick, Timeframe } from './types.ts';
 
 export interface Features {
   /** strip under the time axis showing original / backfilled / corrected / gap per bar */
@@ -44,6 +44,8 @@ export interface ModelOptions {
   timeZone?: string;
   locale?: string;
   features: Features;
+  /** hold change highlights steady instead of fading them (prefers-reduced-motion) */
+  reducedMotion?: boolean;
 }
 
 export interface CrosshairInfo {
@@ -108,6 +110,8 @@ export class ChartModel {
   #corrections = new Map<number, Correction>();
   #pointer: { x: number; y: number } | null = null;
   #lastTrimmed = 0;
+  /** bars that just changed, highlighted briefly; [from, to) in UTC s, age in ms (advanced by the caller) */
+  #flashes: { from: number; to: number; style: StyleToken; age: number }[] = [];
   #emit: (e: ModelEvent) => void;
 
   // caches, invalidated by the dirty flags
@@ -128,6 +132,7 @@ export class ChartModel {
       timeZone: opts.timeZone,
       locale: opts.locale,
       features: { ...DEFAULT_FEATURES, ...(opts.features ?? {}) },
+      reducedMotion: opts.reducedMotion ?? false,
     };
     if (TF_SECONDS[this.opts.timeframe] < TF_SECONDS[baseTimeframe]) this.opts.timeframe = baseTimeframe;
     this.#emit = emit;
@@ -163,7 +168,12 @@ export class ChartModel {
   }
 
   pushBar(b: Bar, source: BarSource = 'live'): UpdateResult {
-    return this.#after(this.store.upsertBar(b, source));
+    const r = this.#after(this.store.upsertBar(b, source));
+    if (source === 'backfill' && r.status === 'applied' && r.changedFrom !== undefined && !r.correction) {
+      const t = this.store.bucketOf(b.time);
+      this.#flash(t, t + this.store.opts.baseSeconds, 'laneBackfill');
+    }
+    return r;
   }
 
   #after(r: UpdateResult): UpdateResult {
@@ -184,16 +194,73 @@ export class ChartModel {
         this.#corrections.delete(this.#corrections.keys().next().value!);
       }
       this.#emit({ type: 'correction', data: r.correction });
+      const t = r.correction.time;
+      const i = this.store.series.indexOf(t);
+      const f = i >= 0 ? this.store.series.flags[i] : 0;
+      this.#flash(t, t + this.store.opts.baseSeconds, f & Provenance.backfill && !(f & Provenance.corrected) ? 'laneBackfill' : 'laneCorrected');
     }
-    if (r.gap) this.#emit({ type: 'gap', data: r.gap });
-    if (r.dropped) this.#emit({ type: 'gap', data: r.dropped });
-    if (r.healed) this.#emit({ type: 'gap', data: r.healed });
+    if (r.gap) {
+      this.#emit({ type: 'gap', data: r.gap });
+      this.#flash(r.gap.from, r.gap.to, 'laneGap');
+    }
+    if (r.dropped) {
+      this.#emit({ type: 'gap', data: r.dropped });
+      this.#flash(r.dropped.from, r.dropped.to, 'laneGap');
+    }
+    if (r.healed) {
+      this.#emit({ type: 'gap', data: r.healed });
+      this.#flash(r.healed.from, r.healed.to, 'text');
+    }
     this.#growPriceChars();
     const before = this.#vp;
     this.#vp = VP.syncLive(this.#vp, this.#extent());
     if (this.#vp !== before && this.#pointer) this.#hit = null;
     this.#dirtyAll();
     return r;
+  }
+
+  // ---------------- change flash ----------------
+
+  static readonly FLASH_MS = 1400;
+
+  #flash(from: number, to: number, style: StyleToken): void {
+    const last = this.#flashes[this.#flashes.length - 1];
+    // a burst (a backfill of 30 bars) becomes one block, not 30
+    if (last && last.age === 0 && last.style === style && from <= last.to && to >= last.from) {
+      last.from = Math.min(last.from, from);
+      last.to = Math.max(last.to, to);
+    } else {
+      this.#flashes.push({ from, to, style, age: 0 });
+      if (this.#flashes.length > 16) this.#flashes.shift();
+    }
+    this.#overlayDirty = true;
+  }
+
+  /** True while some bar is still highlighted. The renderer advances time; the core keeps no clock. */
+  get flashing(): boolean {
+    return this.#flashes.length > 0;
+  }
+
+  /** Age the highlights by `dtMs`; returns whether any remain. */
+  stepFlashes(dtMs: number): boolean {
+    if (!this.#flashes.length) return false;
+    for (const f of this.#flashes) f.age += dtMs;
+    this.#flashes = this.#flashes.filter((f) => f.age < ChartModel.FLASH_MS);
+    this.#overlayDirty = true;
+    return this.#flashes.length > 0;
+  }
+
+  #flashOps(): { x0: number; x1: number; style: StyleToken; k: number }[] {
+    if (!this.#flashes.length) return [];
+    const tf = TF_SECONDS[this.#vp.timeframe];
+    return this.#flashes.map((f) => {
+      const s0 = Math.floor(f.from / tf);
+      const s1 = Math.floor((f.to - 1) / tf);
+      const t = f.age / ChartModel.FLASH_MS;
+      const k = this.opts.reducedMotion ? 1 : (1 - t) * (1 - t);
+      const w = this.#layout.plot.w;
+      return { x0: slotToX(s0 - 0.5, this.#vp.time, w), x1: slotToX(s1 + 0.5, this.#vp.time, w), style: f.style, k };
+    });
   }
 
   #invalidateFrom(t: number): void {
@@ -387,6 +454,8 @@ export class ChartModel {
         metrics: this.#metrics,
         legend: this.#legend(hit, s, tf, decimals),
         scaleReady: this.#scale !== null,
+        flashes: this.#flashOps(),
+        laneTip: this.#laneTip(hit, s, tf),
       });
       this.#overlayDirty = false;
     }
@@ -470,6 +539,17 @@ export class ChartModel {
     return null;
   }
 
+  #laneTip(hit: Hit | null, s: Series, tf: Timeframe): string | null {
+    const lane = this.#layout.lane;
+    if (!hit || !lane || !this.#pointer || !s.length) return null;
+    if (this.#pointer.y < lane.y - 4 || this.#pointer.y > lane.y + lane.h + 4) return null;
+    if (hit.index < 0) {
+      const inside = hit.time > s.time[0] && hit.time < s.time[s.length - 1];
+      return inside ? 'Gap · no data for this interval, no candle invented' : null;
+    }
+    return this.provenanceOf(hit.index, tf) ?? 'Original · from history or live ticks, in order';
+  }
+
   #legend(hit: Hit | null, s: Series, tf: Timeframe, decimals: number): LegendSpan[][] {
     if (!s.length) return [];
     const fmt = this.#fmt;
@@ -488,20 +568,20 @@ export class ChartModel {
     const chg = o ? ((c - o) / o) * 100 : 0;
     const p = (v: number) => fmt.price(v, decimals);
     lines.push([
-      { text: 'O', style: 'text2', glue: true },
+      { text: 'O', style: 'text3', glue: true },
       { text: p(o), style: 'text' },
-      { text: 'H', style: 'text2', glue: true },
+      { text: 'H', style: 'text3', glue: true },
       { text: p(s.high[i]), style: 'text' },
-      { text: 'L', style: 'text2', glue: true },
+      { text: 'L', style: 'text3', glue: true },
       { text: p(s.low[i]), style: 'text' },
-      { text: 'C', style: 'text2', glue: true },
+      { text: 'C', style: 'text3', glue: true },
       { text: p(c), style: 'text' },
       { text: (c >= o ? '▲ ' : '▼ ') + fmt.signedPct(chg), style: c >= o ? 'up' : 'down' },
     ]);
     const period = this.opts.features.ema;
     if (period) {
       const ev = this.#emaValues(tf, s)?.[i];
-      if (ev !== undefined && Number.isFinite(ev)) lines.push([{ text: `EMA ${period}`, style: 'text2', glue: true }, { text: p(ev), style: 'accent' }]);
+      if (ev !== undefined && Number.isFinite(ev)) lines.push([{ text: `EMA ${period}`, style: 'text3', glue: true }, { text: p(ev), style: 'accent' }]);
     }
     const prov = this.provenanceOf(i, tf);
     if (prov) {
@@ -521,7 +601,7 @@ export class ChartModel {
           if (tp.price[k] < tp.price[lo]) lo = k;
         }
         const order = hi === lo ? 'flat' : hi < lo ? 'high came first, then low' : 'low came first, then high';
-        lines.push([{ text: `Path · ${tp.at.length} ticks · ${order}`, style: 'text2' }]);
+        lines.push([{ text: 'Path', style: 'text3', glue: true }, { text: `${tp.at.length} ticks · ${order}`, style: 'text2' }]);
       }
     }
     return lines;
