@@ -33,6 +33,7 @@
   ],
   "scripts": {
     "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts packages/feed/test/*.test.ts packages/render-svg/test/*.test.ts packages/testing/test/*.test.ts",
+    "verify": "node scripts/verify.ts",
     "render:svg": "node scripts/render-svg.ts",
     "soak": "node --expose-gc scripts/soak.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",

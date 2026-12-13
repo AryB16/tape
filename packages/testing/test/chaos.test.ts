@@ -101,7 +101,7 @@ function healingSink(target: ChartModel, truth: Bar[]) {
   };
 }
 
-test(`chaos: ${SEEDS} random fault mixes all converge to the clean feed's candles, on every timeframe`, () => {
+test(`chaos: ${SEEDS} random fault mixes all converge to the clean feed's candles, on every timeframe`, (t) => {
   const totals = { duplicated: 0, reordered: 0, dropped: 0, disconnects: 0, backfills: 0 };
   for (let seed = 1; seed <= SEEDS; seed++) {
     const r = dice(seed * 7919);
@@ -140,5 +140,5 @@ test(`chaos: ${SEEDS} random fault mixes all converge to the clean feed's candle
   }
   // the dice really did throw a lot at it
   assert.ok(totals.duplicated > 20_000 && totals.reordered > 20_000 && totals.dropped > 5_000 && totals.disconnects > 500, JSON.stringify(totals));
-  process.env.TAPE_CHAOS_SUMMARY = JSON.stringify({ seeds: SEEDS, ticks: SEEDS * TICKS, ...totals });
+  t.diagnostic(`chaos-summary ${JSON.stringify({ seeds: SEEDS, ticks: SEEDS * TICKS, ...totals })}`);
 });
