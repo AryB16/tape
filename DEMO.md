@@ -3,7 +3,7 @@
 ## Open before recording, in this order
 
 **Browser tabs**
-1. https://tape-web-topaz.vercel.app at 1440×900. Load it 2 minutes early so the history/live seam backfill has settled.
+1. https://tape-web-topaz.vercel.app at 1440×900 (the Faults list opens by itself at ≥1280 px). Load it 2 minutes early so the history/live seam backfill has settled.
 2. https://tape-web-topaz.vercel.app/harness.html, scrolled to section 3 (four charts)
 3. DevTools device toolbar set to iPhone 14 (or a real phone with tab 1 open), for the pinch shot.
 
@@ -15,27 +15,27 @@
 
 **Terminal:** repo root, `npm test && npm run render:svg` typed but not run.
 
-Before you start, close the fault panel and press End so the chart is following live.
+Before you start: press **F** to close the Faults list, click the chart once (so keys go to the page) and press **End** so it follows live. Keep the status bar at the bottom in frame the whole time: it is the scoreboard.
 
 ---
 
 ## 0:00–0:15 · What it is
 *Tab 1, live chart.*
-> "This is Tape, a candlestick chart library we wrote from scratch: TypeScript and Canvas, no chart library, no framework. It's live BTC/USD from Twelve Data through our relay. The candle on the right is forming from real ticks, about one a second."
+> "This is Tape, a candlestick chart library we wrote from scratch: TypeScript and Canvas, no chart library, no framework. It's live BTC/USD from Twelve Data through our relay. The candle on the right is forming from real ticks, about one a second. The status bar shows live, real round-trip latency, and how many bars, duplicates and corrections the chart has handled."
 
 ## 0:15–0:45 · Core mechanics
 - Scroll-wheel to zoom over a candle: "Zoom keeps the candle under the cursor fixed."
 - Drag left and let go: "Pan has inertia. The view stops following live, and this button…" Click **Back to live →**.
 - Hover a candle: "The crosshair snaps to the close. The legend shows OHLC and the tick path: here the high came before the low."
-- Click **5m**, then **1h**, then **1m**: "Timeframes are derived from 1-minute bars in the core. Switching is instant, with no refetch, and the right edge stays put."
+- Click **5m**, **1h**, **1m** (the underline follows): "Timeframes are derived from 1-minute bars in the core. Switching is instant, with no refetch, and the right edge stays put."
 - *Phone view:* pinch, then a one-finger drag: "Touch works too: pinch zooms at the midpoint, and long-press shows the crosshair."
 
-## 0:45–1:10 · Fault injection
-*Open **Fault injection**. Point at the event log as each line appears.*
-- **Duplicate ×5** → "Duplicates ignored. The relay numbers every message, and we dedupe by that number."
-- **Reorder ×4** → "A sequence jump marks the bar incomplete. When the stragglers arrive the mark clears: they were reordered, not lost."
-- **Spike** → "A 6% bad print. Robust scale keeps the view, clips the wick with a chevron, and labels the true high on the axis."
-- **Disconnect** → "On reconnect we backfill from REST. The integrity lane under the axis shows those bars in blue (backfilled) and amber (corrected), so you can always see which candles were patched."
+## 0:45–1:10 · Fault injection, from the keyboard
+*Press **F**: the list slides in and the chart steps aside so the price axis stays visible. Fire each fault by its key; point at the events timeline, then the status-bar counters.*
+- **1** Duplicate ×5 → "Duplicates ignored: dup counts up in the status bar while the candle doesn't change. The relay numbers every message, and we dedupe by that number."
+- **2** Reorder ×4 → "A sequence jump marks the bar incomplete. When the stragglers arrive the mark clears: they were reordered, not lost."
+- **8** Spike → "A 6% bad print. Robust scale keeps the view, clips the wick with a chevron, and labels the true high on the axis."
+- **5** Disconnect → "Status goes to reconnecting, then live. We backfill from REST, and the integrity lane shows those bars in blue (backfilled) and amber (corrected). The dot on each row is the lane colour that fault produces; the key is in the status bar."
 
 ## 1:10–1:35 · The code
 - *Editor tab 1, store.ts:* "The core has no DOM. Every update rule lives here: duplicates, late ticks, gaps, sequence jumps. A late tick only widens an older bar's range, unless it was just reordered in transit: our test kit, `tape-chart/testing`, caught that case."
@@ -47,9 +47,9 @@ Before you start, close the fault panel and press End so the chart is following 
 > "Three features we didn't find in the tools we studied. The integrity lane, because users can't tell which candles changed after a reconnect. Robust autoscale, because one bad print flattens a chart. The tick trail, because OHLC hides whether the high or the low came first."
 
 ## 1:50–2:00 · Cleanup
-*Fault panel → **Destroy chart**, point at Runtime; then tab 2, click **destroy()** on one of the four charts.*
-> "destroy() frees everything: Runtime reads zero. Four charts on one page: destroy one, the rest keep ticking. Thanks."
+*Tab 1: **Destroy chart** at the bottom of the list (turns red on hover); point at the status bar as listeners, observers, frames and timers drop to 0 and turn green. Then tab 2, click **destroy()** on one of the four charts.*
+> "destroy() frees everything: the runtime counters read zero. Four charts on one page: destroy one, the rest keep ticking. Thanks."
 
 ---
 
-**If something goes wrong live:** if the relay hiccups, the status dot turns amber or red and the chart reconnects on its own; say so and keep going. A gap at the right edge right after load is the REST seam; it fills within about a minute.
+**If something goes wrong live:** if the relay hiccups, the status dot turns amber or red and the chart reconnects on its own; say so and keep going. A gap at the right edge right after load is the REST seam; it fills within about a minute. If a number key does nothing, focus is in the symbol menu: click the chart once.
