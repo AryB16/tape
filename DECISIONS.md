@@ -51,7 +51,7 @@ Every non-obvious choice, why we made it, what we rejected and what didn't work.
 Lightweight Charts and Highcharts use an ordinal (bar-index) axis so non-trading hours vanish. We chose **continuous time slots per timeframe** (`slot = time / tfSeconds`), so a missing interval keeps its slot and shows as an explicit gap. Why: crypto trades 24/7, so every empty slot is a *data* problem, and hiding it is exactly the dishonesty the integrity lane fights. Trade-off: for equities with sessions it would show nights as empty space; the fix is a session calendar mapping, which we note but don't build.
 
 ### Rendering
-Canvas 2D, not SVG (node-per-candle cost, see Highcharts numbers) and not WebGL (2-4k visible candles max; Canvas 2D handles that comfortably within a frame in our measurements (Phase 6), and WebGL adds context-loss handling and a shader layer a Flutter port can't reuse).
+Canvas 2D, not SVG (node-per-candle cost, see Highcharts numbers) and not WebGL (2-4k visible candles max; Canvas 2D handles that comfortably within a frame (see Measurements, section 8), and WebGL adds context-loss handling and a shader layer a Flutter port can't reuse).
 
 ## 5. Data update rules
 
@@ -82,7 +82,7 @@ All in `packages/core/store.ts`, each with a test in `packages/core/test/store.t
 
 **Higher timeframes** (5m/15m/1h) are never stored: they are derived from the base series and rebuilt incrementally from the earliest changed bucket (one bucket for a live tick, plus the one before so its `partial` flag stays right). EMA recomputes only from the first changed index. Tested against full recomputes in `test/derive.test.ts`.
 
-**Feed backfill policy** (`packages/feed`). A `seq` jump schedules a REST backfill from the bucket of the last tick *before* the loss (minus one bucket), after 2 s, and only if messages are still missing then; reordered-but-complete streams cost no request. Every reconnect backfills unconditionally. The first live tick after (re)connect checks the history/live seam: REST time_series lags the stream by about a minute, so the seam is fetched at once and retried after 45 s. All of this is tested with a fake socket in `packages/feed/test`.
+**Feed backfill policy** (`packages/feed`). A `seq` jump schedules a REST backfill from the bucket of the last tick *before* the loss (minus one bucket), after 2 s, and only if messages are still missing then; reordered-but-complete streams cost no request. Every reconnect backfills unconditionally. The first live tick after (re)connect checks the history/live seam: REST time_series lags the stream by about a minute, so the seam is fetched at once. Any backfill whose newest REST bar is older than the minute the loss ended in is retried once after 65 s. All of this is tested with a fake socket in `packages/feed/test`.
 
 **Live-built bars vs REST bars differ.** Twelve Data's WebSocket sends sampled prices (~1/s), while REST bars aggregate every trade at the source, so a bar we built from ticks almost never equals the REST bar for the same minute. When a backfill replaces one, the lane shows it amber (`corrected`) with the before/after in the legend. We considered treating backfill as silently authoritative and rejected it: that is exactly the "candles changed after refresh" complaint.
 
