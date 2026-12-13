@@ -4,16 +4,16 @@
 
 **Browser tabs**
 1. https://tape-web-topaz.vercel.app at 1440×900. Load it 2 minutes early so the history/live seam backfill has settled.
-2. https://tape-web-topaz.vercel.app/harness.html
+2. https://tape-web-topaz.vercel.app/harness.html, scrolled to section 3 (four charts)
 3. DevTools device toolbar set to iPhone 14 (or a real phone with tab 1 open), for the pinch shot.
 
 **Editor tabs**
 1. `packages/core/store.ts`, scrolled to `applyTick` / `#mergeTick`
 2. `packages/core/scene.ts`, scrolled to `buildBase`
-3. `packages/render-canvas/painter.ts`
-4. `packages/core/tsconfig.json` (the `"lib": ["ES2022"]` line)
+3. `packages/render-canvas/painter.ts` and `packages/render-svg/index.ts` side by side
+4. `docs/snapshot.svg` in an image preview
 
-**Terminal:** repo root, `npm test` typed but not run.
+**Terminal:** repo root, `npm test && npm run render:svg` typed but not run.
 
 Before you start, close the fault panel and press End so the chart is following live.
 
@@ -32,25 +32,23 @@ Before you start, close the fault panel and press End so the chart is following 
 
 ## 0:45–1:10 · Fault injection
 *Open **Fault injection**. Point at the event log as each line appears.*
-- **Duplicate next 5 ticks** → "Duplicates ignored. The relay numbers every message, and we dedupe by that number."
-- **Reorder next 4 ticks** → "A sequence jump marks the bar incomplete. When the stragglers arrive the mark clears: they were reordered, not lost."
-- **Bad print (spike)** → "A 6% bad print. Robust scale keeps the view, clips the wick with a chevron, and labels the true high on the axis."
-- **Force disconnect** → "On reconnect we backfill from REST. The integrity lane under the axis shows those bars in blue (backfilled) and amber (corrected), so you can always see which candles were patched."
-- Optionally, **Provider corrects an old bar** → hover it: "The legend shows the before and after."
+- **Duplicate ×5** → "Duplicates ignored. The relay numbers every message, and we dedupe by that number."
+- **Reorder ×4** → "A sequence jump marks the bar incomplete. When the stragglers arrive the mark clears: they were reordered, not lost."
+- **Spike** → "A 6% bad print. Robust scale keeps the view, clips the wick with a chevron, and labels the true high on the axis."
+- **Disconnect** → "On reconnect we backfill from REST. The integrity lane under the axis shows those bars in blue (backfilled) and amber (corrected), so you can always see which candles were patched."
 
 ## 1:10–1:35 · The code
-- *Editor tab 1, store.ts:* "The core has no DOM. Every update rule lives here: duplicates, late ticks, gaps, sequence jumps. An older bar's open and close are final; a late tick only widens its range."
+- *Editor tab 1, store.ts:* "The core has no DOM. Every update rule lives here: duplicates, late ticks, gaps, sequence jumps. A late tick only widens an older bar's range, unless it was just reordered in transit: our test kit, `tape-chart/testing`, caught that case."
 - *Tab 2, scene.ts:* "The core turns the visible range into a Scene: plain arrays of rectangles, lines and text."
-- *Tab 3, painter.ts:* "The canvas layer just paints that. A Flutter port rewrites this file and the input handler, and reuses the core."
-- *Tab 4, tsconfig:* "The core compiles without DOM types, so the compiler enforces that."
-- *Terminal:* run `npm test` → "60 tests in plain Node, no browser."
+- *Tab 3, painter.ts next to render-svg:* "Canvas paints that Scene in the browser. This second renderer turns the same Scene into SVG in Node. A Flutter painter would be the third."
+- *Terminal:* run it → "74 tests in plain Node, no browser, then the same chart rendered to SVG." *Tab 4:* show `docs/snapshot.svg`.
 
 ## 1:35–1:50 · Why these features
 > "Three features we didn't find in the tools we studied. The integrity lane, because users can't tell which candles changed after a reconnect. Robust autoscale, because one bad print flattens a chart. The tick trail, because OHLC hides whether the high or the low came first."
 
 ## 1:50–2:00 · Cleanup
-*Fault panel → **Destroy chart**. Point at the toolbar counter.*
-> "destroy() removes every listener, observer, animation frame and timer. The counter is at zero. There's a harness page with the same chart from a plain script tag and inside an iframe. Thanks."
+*Fault panel → **Destroy chart**, point at Runtime; then tab 2, click **destroy()** on one of the four charts.*
+> "destroy() frees everything: Runtime reads zero. Four charts on one page: destroy one, the rest keep ticking. Thanks."
 
 ---
 
