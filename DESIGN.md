@@ -58,7 +58,7 @@ Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas
 
 **Geometry:** 4/8px grid · no radius on the layout · 6px on the delta pill · 8px on rows · 16px on the floating panel · hairlines are exactly 1px.
 
-**Type:** Manrope for UI text; DM Mono for every number (prices, deltas, timestamps, axes, OHLC, counters, timeframe tabs, status bar). Both self-hosted via @fontsource. Hero price 34px DM Mono 500, tracking −0.02em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Status bar mono 11px.
+**Type:** Self-hosted rounded geometric `Manrope` (`font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1`) for both UI text and every number (prices, deltas, timestamps, axes, OHLC HUD, counters, timeframe tabs, telemetry bar), with `ui-rounded` / `SF Pro Rounded` in the fallback stack for standalone embeds. Hero price 32px Manrope 600, tracking −0.025em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Telemetry bar 11px `tabular-nums`.
 
 ## 4. Materials
 

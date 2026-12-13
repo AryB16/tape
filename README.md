@@ -129,7 +129,7 @@ A plain snapshot; changing it changes nothing.
 
 ## Architecture
 
-**The same core drives Canvas in the browser and SVG in Node; a Flutter painter would be the third.** The core turns data into a `Scene`, a plain list of draw commands. `render-canvas` paints it in the browser. `render-svg` turns the identical scene into an SVG string in plain Node, with no DOM. The image below was produced by `npm run render:svg`; no browser was involved:
+**The same core drives Canvas in the browser and SVG in Node; a Flutter painter is the third ([examples/flutter_painter.dart](examples/flutter_painter.dart)).** The core turns data into a `Scene`, a plain list of draw commands. `render-canvas` paints it in the browser. `render-svg` turns the identical scene into an SVG string in plain Node, with no DOM. [examples/flutter_painter.dart](examples/flutter_painter.dart) maps the same six `DrawOp` cases 1:1 onto Flutter's `CustomPainter` (`drawRect`, `drawLine`, `drawPath`, `TextPainter`, `clipRect`). The image below was produced by `npm run render:svg`; no browser was involved:
 
 ![Chart rendered to SVG in Node by render-svg](docs/snapshot.svg)
 
@@ -184,7 +184,7 @@ npm install
 npm test            # plain Node: core rules, scales, derive, scene, destroy() cleanup, feed, SVG goldens
 npm run render:svg  # the fixture chart → docs/snapshot.svg, no browser
 npm run typecheck
-npm run build:lib   # dist/ ESM + .d.ts (tsc) and dist/tape.iife.js (esbuild, 47 KB / 16 KB gzip)
+npm run build:lib   # dist/ ESM + .d.ts (tsc) and dist/tape.iife.js (esbuild, 59 KB / 20.4 KB gzip)
 npm run dev         # demo at http://localhost:5173 (uses the deployed relay)
 npm run soak        # 14 simulated days of ticks through the core; heap stays flat
 ```

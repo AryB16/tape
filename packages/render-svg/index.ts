@@ -26,7 +26,7 @@ export function sceneToSvg(scene: Scene, opts: SvgOptions = {}): string {
   const { width: W, height: H } = scene.layout;
   const out: string[] = [];
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}" height="${n(H)}" viewBox="0 0 ${n(W)} ${n(H)}" font-family="${esc(theme.fontFamily)}" font-size="${theme.fontSize}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}" height="${n(H)}" viewBox="0 0 ${n(W)} ${n(H)}" font-family="${esc(theme.fontFamily)}" font-size="${theme.fontSize}" font-weight="500" style="font-variant-numeric:tabular-nums">`,
     `<rect width="${n(W)}" height="${n(H)}" fill="${theme.colors.surface}"/>`,
   );
   const clip = { id: 0 };
@@ -41,7 +41,7 @@ function opacity(a: number | undefined, attr: string): string {
 }
 
 function textAttrs(theme: Theme, font: string): string {
-  return font === 'tag' ? ` font-size="${Math.round(theme.fontSize * 0.75)}" font-weight="500"` : '';
+  return font === 'tag' ? ` font-size="${Math.round(theme.fontSize * 0.75)}" font-weight="600"` : '';
 }
 
 function ops(list: readonly DrawOp[], theme: Theme, clip: { id: number }): string[] {

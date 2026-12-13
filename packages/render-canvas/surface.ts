@@ -82,7 +82,14 @@ export class Surface {
     } as Partial<CSSStyleDeclaration>);
     const mk = () => {
       const c = doc.createElement('canvas');
-      Object.assign(c.style, { position: 'absolute', left: '0', top: '0', display: 'block' });
+      Object.assign(c.style, {
+        position: 'absolute',
+        left: '0',
+        top: '0',
+        display: 'block',
+        fontVariantNumeric: 'tabular-nums',
+        fontFeatureSettings: '"tnum"',
+      });
       root.appendChild(c);
       return c;
     };
@@ -118,6 +125,9 @@ export class Surface {
     container.appendChild(root);
     this.#bctx = this.base.getContext('2d')!;
     this.#octx = this.overlay.getContext('2d')!;
+    for (const ctx of [this.#bctx, this.#octx] as (CanvasRenderingContext2D & { fontVariantNumeric?: string })[]) {
+      ctx.fontVariantNumeric = 'tabular-nums';
+    }
   }
 
   static #buildHud(doc: Document): HudRefs {
@@ -173,6 +183,7 @@ export class Surface {
       k.textContent = lbl;
       const v = el('span', 'tape-hud-v', {
         fontSize: '12px',
+        fontWeight: '500',
         color: '#EDEEF0',
         fontVariantNumeric: 'tabular-nums',
       });
@@ -185,7 +196,8 @@ export class Surface {
 
     const delta = el('span', 'tape-hud-delta', {
       fontSize: '12px',
-      minWidth: '8ch',
+      fontWeight: '500',
+      minWidth: '7.5ch',
       whiteSpace: 'nowrap',
       fontVariantNumeric: 'tabular-nums',
     });
