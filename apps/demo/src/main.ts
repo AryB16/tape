@@ -27,6 +27,7 @@ const el = {
   faultsBtn: $('faultsBtn'),
   log: $('log'),
   stats: $('stats'),
+  statsDead: $('statsDead'),
   latency: $('latency'),
   destroyBtn: $('destroyBtn'),
   app: document.querySelector<HTMLElement>('.app')!,
@@ -117,6 +118,7 @@ function loadHistory(bars: Bar[]): void {
   const target = last.time - 86_400;
   ref24h = bars.find((b) => b.time >= target)?.open ?? bars[0].open;
   onPrice(last.close, true);
+  syncReadouts();
   log('ok', `History · ${bars.length} bars of 1m`);
 }
 
@@ -183,7 +185,7 @@ async function probeLatency(): Promise<void> {
     await r.body?.cancel();
     const ms = performance.now() - t0;
     latency = latency === null ? ms : latency * 0.6 + ms * 0.4;
-    if (el.status.dataset.state === 'live') el.latency.textContent = `rtt ${Math.round(latency)} ms`;
+    if (el.status.dataset.state === 'live') el.latency.textContent = `${Math.round(latency)} ms`;
   } catch {
     /* the feed's own status handles a dead relay */
   }
@@ -384,6 +386,7 @@ el.destroyBtn.addEventListener('click', () => {
     el.chart.innerHTML = '<div class="chart-gone">Chart destroyed. Every listener, observer, frame and timer released.</div>';
     el.destroyBtn.querySelector('.name')!.textContent = 'Recreate chart';
     setStatus('offline');
+    syncReadouts();
     log('ok', 'destroy() called');
   } else {
     el.destroyBtn.querySelector('.name')!.textContent = 'Destroy chart';
@@ -394,7 +397,13 @@ el.destroyBtn.addEventListener('click', () => {
 // ---------------- readouts ----------------
 
 const int = new Intl.NumberFormat('en-US');
-const stat = (n: number, label: string) => `<span><b>${int.format(n)}</b> ${label}</span>`;
+const statEls = {
+  bars: el.stats.querySelector<HTMLElement>('[data-s="bars"]')!,
+  dup: el.stats.querySelector<HTMLElement>('[data-s="dup"]')!,
+  corr: el.stats.querySelector<HTMLElement>('[data-s="corr"]')!,
+  gap: el.stats.querySelector<HTMLElement>('[data-s="gap"]')!,
+};
+const runtimeEls = Array.from(el.resources.querySelectorAll<HTMLElement>('[data-k]'));
 
 function log(kind: string, text: string): void {
   const li = document.createElement('li');
@@ -424,19 +433,38 @@ function slideIn(li: HTMLElement): void {
   }
 }
 
-setInterval(() => {
+function setStat(node: HTMLElement, n: number, warnWhenNonZero = false): void {
+  const txt = int.format(n);
+  if (node.textContent !== txt) node.textContent = txt;
+  if (warnWhenNonZero) {
+    const kv = node.parentElement;
+    const flag = n > 0 ? 'true' : 'false';
+    if (kv && kv.dataset.warn !== flag) kv.dataset.warn = flag;
+  }
+}
+
+function syncReadouts(): void {
   const r = resourceCounts();
   const total = r.listeners + r.observers + r.frames + r.timers;
   el.resources.classList.toggle('zero', total === 0);
-  for (const b of el.resources.querySelectorAll<HTMLElement>('[data-k]')) {
+  for (const b of runtimeEls) {
     const v = String(r[b.dataset.k as keyof typeof r]);
     if (b.textContent !== v) b.textContent = v;
   }
   const s = stateOrNull();
-  const html = s
-    ? stat(s.baseBars, 'bars') + stat(s.stats.duplicates, 'dup') + stat(s.stats.corrections, 'corr') + stat(s.gaps.length, 'gaps')
-    : '<span>chart destroyed</span>';
-  if (el.stats.innerHTML !== html) el.stats.innerHTML = html;
-}, 500);
+  const destroyed = s === null;
+  if ((el.stats.dataset.destroyed === 'true') !== destroyed) {
+    el.stats.dataset.destroyed = String(destroyed);
+    el.statsDead.hidden = !destroyed;
+  }
+  if (s) {
+    setStat(statEls.bars, s.baseBars);
+    setStat(statEls.dup, s.stats.duplicates, true);
+    setStat(statEls.corr, s.stats.corrections);
+    setStat(statEls.gap, s.gaps.length, true);
+  }
+}
+
+setInterval(syncReadouts, 500);
 
 void boot(el.symbol.value);

@@ -11,3 +11,4 @@ apps/demo/public/tape.iife.js
 apps/demo/public/quickstart.ts
 .playwright-mcp/
 screenshots/
+.agent/

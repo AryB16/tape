@@ -32,11 +32,11 @@
             <span class="tab-ink" aria-hidden="true"></span>
           </div>
           <div class="actions">
-            <div class="overlays" role="group" aria-label="Overlays">
-              <button class="ov" data-feature="integrityLane" aria-pressed="true"><i aria-hidden="true"></i>Integrity lane</button>
-              <button class="ov" data-feature="robustAutoscale" aria-pressed="true"><i aria-hidden="true"></i>Robust scale</button>
-              <button class="ov" data-feature="tickTrail" aria-pressed="true"><i aria-hidden="true"></i>Tick trail</button>
-              <button class="ov" data-feature="ema" aria-pressed="true"><i aria-hidden="true"></i>EMA 20</button>
+            <div class="overlays" role="group" aria-label="Chart layers and scale toggles">
+              <button class="ov" type="button" data-feature="integrityLane" aria-pressed="true" data-tip="DATA strip under chart · flags gaps, backfills &amp; fixes"><i aria-hidden="true"></i><span>Integrity lane</span></button>
+              <button class="ov" type="button" data-feature="robustAutoscale" aria-pressed="true" data-tip="Outlier-safe Y scale · clips single bad-print wicks"><i aria-hidden="true"></i><span>Robust scale</span></button>
+              <button class="ov" type="button" data-feature="tickTrail" aria-pressed="true" data-tip="Intrabar path · shows real tick order inside candles"><i aria-hidden="true"></i><span>Tick trail</span></button>
+              <button class="ov" type="button" data-feature="ema" aria-pressed="true" data-tip="20-bar exponential moving average overlay"><i aria-hidden="true"></i><span>EMA 20</span></button>
             </div>
             <span class="divider" aria-hidden="true"></span>
             <button class="tbtn" id="faultsBtn" aria-expanded="false" aria-controls="faults" aria-keyshortcuts="F">Faults</button>
@@ -83,12 +83,38 @@
       </main>
 
       <footer class="statusbar mono">
-        <span class="sb-conn"><span class="status" id="status" data-state="connecting"><i></i><span>Connecting</span></span><span class="sb-lat" id="latency"></span></span>
-        <span class="sb-item sb-stats" id="stats"></span>
-        <span class="sb-item sb-runtime" id="resources" title="Held by the chart right now: drops to 0 after destroy()">
-          <span>listeners <b data-k="listeners">–</b></span><span>observers <b data-k="observers">–</b></span><span>frames <b data-k="frames">–</b></span><span>timers <b data-k="timers">–</b></span>
-        </span>
-        <span class="sb-legend" aria-label="DATA lane key"><span><i class="k-orig"></i>Original</span><span><i class="k-back"></i>Backfilled</span><span><i class="k-corr"></i>Corrected</span><span><i class="k-drop"></i>Incomplete</span><span><i class="k-gap"></i>Gap</span></span>
+        <div class="sb-cluster sb-conn">
+          <span class="status" id="status" data-state="connecting"><i></i><span>Connecting</span></span>
+          <span class="sb-lat" id="latency" title="Round-trip latency to relay /health"></span>
+        </div>
+        <span class="sb-sep" aria-hidden="true"></span>
+        <div class="sb-cluster sb-stats" id="stats">
+          <span class="sb-kv"><b data-s="bars">–</b> bars</span>
+          <i class="sb-dot" aria-hidden="true">·</i>
+          <span class="sb-kv" data-warn="false"><b data-s="dup">0</b> dup</span>
+          <i class="sb-dot" aria-hidden="true">·</i>
+          <span class="sb-kv"><b data-s="corr">0</b> corr</span>
+          <i class="sb-dot" aria-hidden="true">·</i>
+          <span class="sb-kv" data-warn="false"><b data-s="gap">0</b> gap</span>
+          <span class="sb-dead" id="statsDead" hidden>chart destroyed</span>
+        </div>
+        <span class="sb-sep" aria-hidden="true"></span>
+        <div class="sb-cluster sb-runtime" id="resources" title="Held by the chart right now: drops to 0 after destroy()">
+          <span class="sb-kv"><b data-k="listeners">–</b> listeners</span>
+          <i class="sb-dot" aria-hidden="true">·</i>
+          <span class="sb-kv"><b data-k="observers">–</b> obs</span>
+          <i class="sb-dot" aria-hidden="true">·</i>
+          <span class="sb-kv"><b data-k="frames">–</b> frames</span>
+          <i class="sb-dot" aria-hidden="true">·</i>
+          <span class="sb-kv"><b data-k="timers">–</b> timers</span>
+        </div>
+        <div class="sb-legend" aria-label="DATA lane key">
+          <span><i class="k-orig" aria-hidden="true"></i>Original</span>
+          <span><i class="k-back" aria-hidden="true"></i>Backfilled</span>
+          <span><i class="k-corr" aria-hidden="true"></i>Corrected</span>
+          <span><i class="k-drop" aria-hidden="true"></i>Incomplete</span>
+          <span><i class="k-gap" aria-hidden="true"></i>Gap</span>
+        </div>
       </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
