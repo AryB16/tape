@@ -79,24 +79,24 @@
             <div class="fgroup" role="group" aria-labelledby="gOrder">
               <div class="ghead"><span class="micro" id="gOrder">Order</span><span class="gcap">Messages arrive twice or out of order</span></div>
               <div class="fcard">
-              <button class="frow" type="button" data-fault="dup" data-tip="Sends the next 5 ticks twice · deduped with zero candle or volume change"><span class="ftext"><span class="name">Duplicate ×5</span><span class="expect">dup +5 · candle and volume unchanged</span></span><i class="k-none" aria-hidden="true"></i></button>
-              <button class="frow" type="button" data-fault="reorder" data-tip="Holds 4 ticks and delivers newest first · ordered by receive timestamp"><span class="ftext"><span class="name">Reorder ×4</span><span class="expect">Marked incomplete, then heals</span></span><i class="k-drop" aria-hidden="true"></i></button>
-              <button class="frow" type="button" data-fault="replay" data-tip="Replays the last 30 bars from REST · idempotent upsert leaves bars intact"><span class="ftext"><span class="name">Replay 30</span><span class="expect">REST bars again · identical ones no-op</span></span><i class="k-back" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="dup" data-tip="Sends the next 5 ticks twice → dup +5, candle and volume unchanged"><span class="ftext"><span class="name">Duplicate ×5</span></span><i class="k-none" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="reorder" data-tip="Holds 4 ticks, delivers newest first → marked incomplete, then heals"><span class="ftext"><span class="name">Reorder ×4</span></span><i class="k-drop" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="replay" data-tip="Re-sends the last 30 bars from REST → identical ones are no-ops"><span class="ftext"><span class="name">Replay 30</span></span><i class="k-back" aria-hidden="true"></i></button>
               </div>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gLoss">
               <div class="ghead"><span class="micro" id="gLoss">Loss</span><span class="gcap">Messages never arrive</span></div>
               <div class="fcard">
-              <button class="frow" type="button" data-fault="drop" data-tip="Drops every incoming tick for 75 s to create a missing 1-minute gap"><span class="ftext"><span class="name">Drop 75 s</span><span class="expect">A minute goes missing, then backfilled</span></span><i class="k-drop" aria-hidden="true"></i></button>
-              <button class="frow" type="button" data-fault="disconnect" data-tip="Closes the live WebSocket to trigger auto-reconnect and REST backfill"><span class="ftext"><span class="name">Disconnect</span><span class="expect">Reconnects · lane marks backfilled bars</span></span><i class="k-back" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="drop" data-tip="Swallows every tick for 75 s → a minute goes missing, then is backfilled"><span class="ftext"><span class="name">Drop 75 s</span></span><i class="k-drop" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="disconnect" data-tip="Closes the WebSocket → reconnects, backfills, lane marks patched bars"><span class="ftext"><span class="name">Disconnect</span></span><i class="k-back" aria-hidden="true"></i></button>
               </div>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gValues">
               <div class="ghead"><span class="micro" id="gValues">Values</span><span class="gcap">History changes after it was drawn</span></div>
               <div class="fcard">
-              <button class="frow" type="button" data-fault="late-tick" data-tip="Stamps the next tick 3 min ago (+0.25%) · merges range &amp; marks Corrected"><span class="ftext"><span class="name">Late tick</span><span class="expect">An older bar widens · marked Corrected</span></span><i class="k-corr" aria-hidden="true"></i></button>
-              <button class="frow" type="button" data-fault="late-bar" data-tip="Pushes a revised bar 5 min back · replaces in place &amp; recomputes EMA"><span class="ftext"><span class="name">Provider fix</span><span class="expect">A bar 5 min back is replaced · EMA recomputes</span></span><i class="k-corr" aria-hidden="true"></i></button>
-              <button class="frow" type="button" data-fault="spike" data-tip="Injects one +6% outlier print · clipped cleanly by Robust scale"><span class="ftext"><span class="name">Spike</span><span class="expect">+6% bad print clipped · true high on the axis</span></span><i class="k-none" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="late-tick" data-tip="Stamps the next tick 3 min ago (+0.25%) → that bar widens, marked Corrected"><span class="ftext"><span class="name">Late tick</span></span><i class="k-corr" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="late-bar" data-tip="Sends a revised bar 5 min back → replaced in place, EMA recomputes"><span class="ftext"><span class="name">Provider fix</span></span><i class="k-corr" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="spike" data-tip="One print 6% above market → wick clipped, true high labelled on the axis"><span class="ftext"><span class="name">Spike</span></span><i class="k-none" aria-hidden="true"></i></button>
               </div>
             </div>
           </div>
