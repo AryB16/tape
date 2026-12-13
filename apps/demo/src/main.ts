@@ -27,7 +27,9 @@ const el = {
   faultsBtn: $('faultsBtn'),
   log: $('log'),
   stats: $('stats'),
+  latency: $('latency'),
   destroyBtn: $('destroyBtn'),
+  app: document.querySelector<HTMLElement>('.app')!,
 };
 
 const fmt2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -159,10 +161,34 @@ function onPrice(p: number, silent = false): void {
   el.price.textContent = fmt2.format(p);
   if (ref24h) {
     const d = ((p - ref24h) / ref24h) * 100;
-    el.delta.textContent = `${d >= 0 ? '▲ +' : '▼ −'}${Math.abs(d).toFixed(2)}%`;
-    el.delta.className = `delta mono ${d >= 0 ? 'up' : 'down'}`;
+    const dir = d >= 0 ? 'up' : 'down';
+    const html = `<span>${d >= 0 ? '▲ +' : '▼ −'}${Math.abs(d).toFixed(2)}%</span><small>24h</small>`;
+    if (el.delta.innerHTML !== html) el.delta.innerHTML = html;
+    el.delta.className = `delta mono ${dir}`;
+    // the market glow: the page's only ambient light follows the 24h direction
+    if (el.app.dataset.trend !== dir) el.app.dataset.trend = dir;
   }
 }
+
+/**
+ * Latency = a real round trip to the relay's /health every 10 s while live.
+ * (Tick receivedAt vs Date.now() would mix in the clock skew between two machines.)
+ */
+let latency: number | null = null;
+async function probeLatency(): Promise<void> {
+  if (el.status.dataset.state !== 'live' || document.hidden) return;
+  const t0 = performance.now();
+  try {
+    const r = await fetch(`${RELAY}/health`, { cache: 'no-store' });
+    await r.body?.cancel();
+    const ms = performance.now() - t0;
+    latency = latency === null ? ms : latency * 0.6 + ms * 0.4;
+    if (el.status.dataset.state === 'live') el.latency.textContent = `rtt ${Math.round(latency)} ms`;
+  } catch {
+    /* the feed's own status handles a dead relay */
+  }
+}
+setInterval(probeLatency, 10_000);
 
 const STATUS_TEXT: Record<FeedStatus, string> = {
   connecting: 'Connecting',
@@ -173,6 +199,10 @@ const STATUS_TEXT: Record<FeedStatus, string> = {
 };
 function setStatus(s: FeedStatus): void {
   el.status.dataset.state = s;
+  if (s !== 'live') {
+    latency = null;
+    el.latency.textContent = '';
+  } else if (latency === null) void probeLatency();
   el.status.lastElementChild!.textContent = offline && s === 'offline' ? 'Offline · simulated' : STATUS_TEXT[s];
 }
 
@@ -183,17 +213,22 @@ el.tf.addEventListener('click', (e) => {
   if (!b?.dataset.tf) return;
   timeframe = b.dataset.tf as Timeframe;
   for (const x of el.tf.querySelectorAll('button')) x.setAttribute('aria-checked', String(x === b));
-  placeThumb();
+  placeInk();
   chart?.setTimeframe(timeframe);
 });
 
-/** the segmented control's thumb sits under the checked segment (transform only) */
-function placeThumb(): void {
+/** the 2px ink line sits under the active tab's text: translate + scaleX, transform only */
+function placeInk(): void {
   const on = el.tf.querySelector<HTMLElement>('[aria-checked="true"]');
-  const thumb = el.tf.querySelector<HTMLElement>('.seg-thumb');
-  if (on && thumb) thumb.style.setProperty('--x', `${on.offsetLeft - 2}px`);
+  const ink = el.tf.querySelector<HTMLElement>('.tab-ink');
+  if (!on || !ink) return;
+  const pad = 10;
+  ink.style.setProperty('--x', `${on.offsetLeft + pad}px`);
+  ink.style.setProperty('--w', String(Math.max(1, on.offsetWidth - pad * 2)));
 }
-placeThumb();
+placeInk();
+document.fonts?.ready.then(placeInk);
+addEventListener('resize', placeInk);
 
 document.querySelectorAll<HTMLButtonElement>('[data-feature]').forEach((b) =>
   b.addEventListener('click', () => {
@@ -214,11 +249,26 @@ el.symbol.addEventListener('change', () => {
 
 el.faultsBtn.addEventListener('click', () => toggleFaults());
 $('faultsClose').addEventListener('click', () => toggleFaults(false));
-function toggleFaults(open = el.faults.hidden): void {
-  el.faults.hidden = !open;
+/**
+ * The panel floats over the stage; the chart gives up its right edge while the panel is open so the
+ * price axis and the live candle are never hidden. The chart is resized once (never per frame):
+ * before the panel slides in, and after it has slid out.
+ */
+let unseat: ReturnType<typeof setTimeout> | null = null;
+const stage = el.chart.parentElement!;
+function toggleFaults(open = !el.faults.classList.contains('open')): void {
+  el.faults.classList.toggle('open', open);
+  el.faults.inert = !open;
   el.faultsBtn.setAttribute('aria-expanded', String(open));
+  if (unseat) clearTimeout(unseat);
+  if (open) stage.classList.add('seated');
+  else unseat = setTimeout(() => stage.classList.remove('seated'), reduceMotionNow() ? 0 : 260);
 }
-if (matchMedia('(min-width: 1100px)').matches) toggleFaults(true);
+// open by default on wide screens, last in the intro (it never waits for data)
+if (matchMedia('(min-width: 1280px)').matches) setTimeout(() => toggleFaults(true), reduceMotionNow() ? 0 : 280);
+function reduceMotionNow(): boolean {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 // ---------------- faults ----------------
 
@@ -252,12 +302,14 @@ const FAULTS: Record<string, (btn: HTMLButtonElement) => void> = {
     log('ok', `Injected: provider sends a different bar for ${clock.format(t * 1000)}`);
   },
   drop(btn) {
+    if (faults.dropping) return;
     faults.drop(75_000);
     btn.setAttribute('aria-busy', 'true');
-    const label = btn.textContent;
+    const name = btn.querySelector('.name')!;
+    const label = name.textContent;
     const iv = setInterval(() => {
       const left = Math.max(0, Math.ceil((dropEnd - Date.now()) / 1000));
-      btn.textContent = left ? `Dropping… ${left} s (${faults.dropped} lost)` : label;
+      name.textContent = left ? `Dropping… ${left} s · ${faults.dropped} lost` : label;
       if (!left) {
         clearInterval(iv);
         btn.removeAttribute('aria-busy');
@@ -285,12 +337,28 @@ const FAULTS: Record<string, (btn: HTMLButtonElement) => void> = {
   },
 };
 
-document.querySelectorAll<HTMLButtonElement>('[data-fault]').forEach((b) =>
-  b.addEventListener('click', () => {
-    if (!chart) return log('error', 'Chart is destroyed · recreate it first');
-    FAULTS[b.dataset.fault!]?.(b);
-  }),
-);
+function fire(b: HTMLButtonElement): void {
+  // press feedback: the row flashes (also when fired from the keyboard)
+  if (!reduceMotionNow()) b.animate([{ backgroundColor: 'rgba(255,255,255,0.14)' }, { backgroundColor: 'rgba(255,255,255,0)' }], { duration: 360, easing: 'ease-out' });
+  if (!chart) return log('error', 'Chart is destroyed · recreate it first');
+  FAULTS[b.dataset.fault!]?.(b);
+}
+document.querySelectorAll<HTMLButtonElement>('[data-fault]').forEach((b) => b.addEventListener('click', () => fire(b)));
+
+// keys 1–8 fire faults, F toggles the panel, Esc closes it; never while typing or with modifiers
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const t = e.target;
+  if (t instanceof Element && t.closest('input, select, textarea, [contenteditable]')) return;
+  if (e.key >= '1' && e.key <= '8') {
+    const b = document.querySelector<HTMLButtonElement>(`[data-key="${e.key}"]`);
+    if (b) {
+      e.preventDefault();
+      fire(b);
+    }
+  } else if (e.key === 'f' || e.key === 'F') toggleFaults();
+  else if (e.key === 'Escape' && el.faults.classList.contains('open')) toggleFaults(false);
+});
 
 /** run fn once n more messages (applied or deduped) have reached the chart */
 function afterTicks(n: number, fn: () => void): void {
@@ -314,11 +382,11 @@ el.destroyBtn.addEventListener('click', () => {
   if (chart) {
     teardown();
     el.chart.innerHTML = '<div class="chart-gone">Chart destroyed. Every listener, observer, frame and timer released.</div>';
-    el.destroyBtn.textContent = 'Recreate chart';
+    el.destroyBtn.querySelector('.name')!.textContent = 'Recreate chart';
     setStatus('offline');
     log('ok', 'destroy() called');
   } else {
-    el.destroyBtn.textContent = 'Destroy chart';
+    el.destroyBtn.querySelector('.name')!.textContent = 'Destroy chart';
     void boot(el.symbol.value);
   }
 });
@@ -345,9 +413,8 @@ function log(kind: string, text: string): void {
  * Newest row slides in; the rows below glide down by its height (FLIP) instead of jumping.
  * WAAPI on transform/opacity only; interruptible (a burst of events just retargets).
  */
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function slideIn(li: HTMLElement): void {
-  if (reduceMotion.matches || el.log.scrollTop > 0) return;
+  if (reduceMotionNow() || el.log.scrollTop > 0) return;
   const h = li.offsetHeight;
   const ease = 'cubic-bezier(0.23, 1, 0.32, 1)';
   li.animate([{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: ease });
@@ -361,14 +428,14 @@ setInterval(() => {
   const r = resourceCounts();
   const total = r.listeners + r.observers + r.frames + r.timers;
   el.resources.classList.toggle('zero', total === 0);
-  for (const dd of el.resources.querySelectorAll<HTMLElement>('dd')) {
-    const v = String(r[dd.dataset.k as keyof typeof r]);
-    if (dd.textContent !== v) dd.textContent = v;
+  for (const b of el.resources.querySelectorAll<HTMLElement>('[data-k]')) {
+    const v = String(r[b.dataset.k as keyof typeof r]);
+    if (b.textContent !== v) b.textContent = v;
   }
   const s = stateOrNull();
   const html = s
-    ? stat(s.baseBars, 'bars') + stat(s.stats.duplicates, 'dup') + stat(s.stats.corrections, 'corr') + stat(s.stats.seqJumps, 'jumps') + stat(s.gaps.length, 'gaps')
-    : '<span>destroyed</span>';
+    ? stat(s.baseBars, 'bars') + stat(s.stats.duplicates, 'dup') + stat(s.stats.corrections, 'corr') + stat(s.gaps.length, 'gaps')
+    : '<span>chart destroyed</span>';
   if (el.stats.innerHTML !== html) el.stats.innerHTML = html;
 }, 500);
 

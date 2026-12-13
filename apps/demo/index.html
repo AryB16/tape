@@ -3,113 +3,93 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a0b0d" />
+    <meta name="theme-color" content="#090b0f" />
     <title>Tape · a lean, portable charting library</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div class="app">
-      <header class="header">
-        <span class="wordmark">Tape</span>
-        <label class="symbol">
-          <select id="symbol" aria-label="Symbol">
-            <option>BTC/USD</option>
-            <option>ETH/USD</option>
-          </select>
-          <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        </label>
-        <span class="price mono" id="price">–</span>
-        <span class="delta mono" id="delta"></span>
-        <span class="spacer"></span>
-        <span class="status" id="status" data-state="connecting"><i></i><span>Connecting</span></span>
-      </header>
+      <div class="glow" aria-hidden="true"><i class="glow-up"></i><i class="glow-down"></i></div>
 
-      <nav class="toolbar" aria-label="Chart controls">
-        <div class="seg" id="tf" role="radiogroup" aria-label="Timeframe">
-          <span class="seg-thumb" aria-hidden="true"></span>
-          <button role="radio" data-tf="1m" aria-checked="true">1m</button>
-          <button role="radio" data-tf="5m" aria-checked="false">5m</button>
-          <button role="radio" data-tf="15m" aria-checked="false">15m</button>
-          <button role="radio" data-tf="1h" aria-checked="false">1h</button>
+      <header class="topbar">
+        <div class="quote">
+          <label class="symbol">
+            <select id="symbol" aria-label="Symbol">
+              <option>BTC/USD</option>
+              <option>ETH/USD</option>
+            </select>
+            <svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </label>
+          <span class="price mono" id="price">–</span>
+          <span class="delta mono" id="delta"></span>
         </div>
-        <div class="group overlays" role="group" aria-labelledby="overlaysLabel">
-          <span class="group-label" id="overlaysLabel">Overlays</span>
-          <button class="toggle" data-feature="integrityLane" aria-pressed="true"><i aria-hidden="true"></i>Integrity lane</button>
-          <button class="toggle" data-feature="robustAutoscale" aria-pressed="true"><i aria-hidden="true"></i>Robust scale</button>
-          <button class="toggle" data-feature="tickTrail" aria-pressed="true"><i aria-hidden="true"></i>Tick trail</button>
-          <button class="toggle" data-feature="ema" aria-pressed="true"><i aria-hidden="true"></i>EMA 20</button>
+        <div class="controls">
+          <div class="tabs" id="tf" role="radiogroup" aria-label="Timeframe">
+            <button role="radio" data-tf="1m" aria-checked="true">1m</button>
+            <button role="radio" data-tf="5m" aria-checked="false">5m</button>
+            <button role="radio" data-tf="15m" aria-checked="false">15m</button>
+            <button role="radio" data-tf="1h" aria-checked="false">1h</button>
+            <span class="tab-ink" aria-hidden="true"></span>
+          </div>
+          <div class="actions">
+            <div class="overlays" role="group" aria-label="Overlays">
+              <button class="ov" data-feature="integrityLane" aria-pressed="true"><i aria-hidden="true"></i>Integrity lane</button>
+              <button class="ov" data-feature="robustAutoscale" aria-pressed="true"><i aria-hidden="true"></i>Robust scale</button>
+              <button class="ov" data-feature="tickTrail" aria-pressed="true"><i aria-hidden="true"></i>Tick trail</button>
+              <button class="ov" data-feature="ema" aria-pressed="true"><i aria-hidden="true"></i>EMA 20</button>
+            </div>
+            <span class="divider" aria-hidden="true"></span>
+            <button class="tbtn" id="faultsBtn" aria-expanded="false" aria-controls="faults" aria-keyshortcuts="F">Faults</button>
+            <a class="tbtn" id="harnessLink" href="/harness.html">Harness</a>
+          </div>
         </div>
-        <span class="spacer"></span>
-        <a class="chip" id="harnessLink" href="/harness.html">Harness</a>
-        <button class="chip" id="faultsBtn" aria-expanded="false" aria-controls="faults">Fault injection</button>
-      </nav>
+      </header>
 
       <main class="stage">
         <div id="chart" class="chart"></div>
-        <aside class="faults" id="faults" aria-label="Fault injection" hidden>
+        <aside class="panel" id="faults" aria-label="Fault injection" inert>
           <div class="panel-head">
-            <span>Fault injection</span>
-            <button class="icon" id="faultsClose" aria-label="Close">
-              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+            <span class="micro">Fault injection</span>
+            <button class="icon" id="faultsClose" aria-label="Close fault injection">
+              <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </button>
           </div>
-          <p class="hint">Break the live feed the way networks do. Changed candles flash on the chart; the DATA lane keeps the record.</p>
-
           <div class="fault-groups">
             <div class="fgroup" role="group" aria-labelledby="gOrder">
-              <span class="group-label" id="gOrder">Order</span>
-              <div class="fbtns">
-                <button data-fault="dup" title="Duplicate ×5 · no mark: duplicates are ignored"><i class="k-none" aria-hidden="true"></i>Duplicate ×5</button>
-                <button data-fault="reorder" title="Reorder ×4 · marks bars Incomplete until the stragglers arrive"><i class="k-drop" aria-hidden="true"></i>Reorder ×4</button>
-                <button data-fault="replay" title="Replay 30 · marks bars Backfilled"><i class="k-back" aria-hidden="true"></i>Replay 30</button>
-              </div>
+              <span class="micro" id="gOrder">ORDER</span>
+              <button class="frow" data-fault="dup" data-key="1" title="no mark: duplicates are ignored" aria-keyshortcuts="1"><span class="name">Duplicate ×5</span><i class="k-none" aria-hidden="true"></i><kbd>1</kbd></button>
+              <button class="frow" data-fault="reorder" data-key="2" title="marks bars Incomplete until the stragglers arrive" aria-keyshortcuts="2"><span class="name">Reorder ×4</span><i class="k-drop" aria-hidden="true"></i><kbd>2</kbd></button>
+              <button class="frow" data-fault="replay" data-key="3" title="marks bars Backfilled" aria-keyshortcuts="3"><span class="name">Replay 30</span><i class="k-back" aria-hidden="true"></i><kbd>3</kbd></button>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gLoss">
-              <span class="group-label" id="gLoss">Loss</span>
-              <div class="fbtns">
-                <button data-fault="drop" title="Drop 75 s · marks bars Incomplete, then Gap or Backfilled"><i class="k-drop" aria-hidden="true"></i>Drop 75 s</button>
-                <button data-fault="disconnect" title="Disconnect · marks bars Backfilled"><i class="k-back" aria-hidden="true"></i>Disconnect</button>
-              </div>
+              <span class="micro" id="gLoss">LOSS</span>
+              <button class="frow" data-fault="drop" data-key="4" title="marks bars Incomplete, then Gap or Backfilled" aria-keyshortcuts="4"><span class="name">Drop 75 s</span><i class="k-drop" aria-hidden="true"></i><kbd>4</kbd></button>
+              <button class="frow" data-fault="disconnect" data-key="5" title="marks bars Backfilled" aria-keyshortcuts="5"><span class="name">Disconnect</span><i class="k-back" aria-hidden="true"></i><kbd>5</kbd></button>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gValues">
-              <span class="group-label" id="gValues">Values</span>
-              <div class="fbtns">
-                <button data-fault="late-tick" title="Late tick · marks the bar Corrected"><i class="k-corr" aria-hidden="true"></i>Late tick</button>
-                <button data-fault="late-bar" title="Provider fix · marks the bar Corrected"><i class="k-corr" aria-hidden="true"></i>Provider fix</button>
-                <button data-fault="spike" title="Spike · no mark: a real print, clipped by robust scale"><i class="k-none" aria-hidden="true"></i>Spike</button>
-              </div>
+              <span class="micro" id="gValues">VALUES</span>
+              <button class="frow" data-fault="late-tick" data-key="6" title="marks the bar Corrected" aria-keyshortcuts="6"><span class="name">Late tick</span><i class="k-corr" aria-hidden="true"></i><kbd>6</kbd></button>
+              <button class="frow" data-fault="late-bar" data-key="7" title="marks the bar Corrected" aria-keyshortcuts="7"><span class="name">Provider fix</span><i class="k-corr" aria-hidden="true"></i><kbd>7</kbd></button>
+              <button class="frow" data-fault="spike" data-key="8" title="no mark: a real print, clipped by robust scale" aria-keyshortcuts="8"><span class="name">Spike</span><i class="k-none" aria-hidden="true"></i><kbd>8</kbd></button>
             </div>
           </div>
-
-          <div class="legend" aria-label="DATA lane key">
-            <span><i class="k-orig"></i>Original</span>
-            <span><i class="k-back"></i>Backfilled</span>
-            <span><i class="k-corr"></i>Corrected</span>
-            <span><i class="k-drop"></i>Incomplete</span>
-            <span><i class="k-gap"></i>Gap</span>
+          <div class="events">
+            <span class="micro">Events</span>
+            <ol class="log mono" id="log" aria-live="polite"></ol>
           </div>
-
-          <section class="events">
-            <h2 class="sec-head">Events</h2>
-            <div class="stats mono" id="stats"></div>
-            <div class="well"><ol class="log mono" id="log" aria-live="polite"></ol></div>
-          </section>
-
-          <section class="runtime">
-            <h2 class="sec-head">Runtime</h2>
-            <dl class="counters mono" id="resources" title="Held by the chart right now">
-              <div><dt>Listeners</dt><dd data-k="listeners">–</dd></div>
-              <div><dt>Observers</dt><dd data-k="observers">–</dd></div>
-              <div><dt>Frames</dt><dd data-k="frames">–</dd></div>
-              <div><dt>Timers</dt><dd data-k="timers">–</dd></div>
-            </dl>
-            <div class="lifecycle">
-              <button id="destroyBtn">Destroy chart</button>
-              <span class="hint">Every counter reads 0 after destroy().</span>
-            </div>
-          </section>
+          <button class="frow quiet" id="destroyBtn"><span class="name">Destroy chart</span></button>
+          <p class="panel-foot">Keys <kbd>1</kbd>–<kbd>8</kbd> fire faults · <kbd>F</kbd> toggles this panel</p>
         </aside>
       </main>
+
+      <footer class="statusbar mono">
+        <span class="sb-conn"><span class="status" id="status" data-state="connecting"><i></i><span>Connecting</span></span><span class="sb-lat" id="latency"></span></span>
+        <span class="sb-item sb-stats" id="stats"></span>
+        <span class="sb-item sb-runtime" id="resources" title="Held by the chart right now: drops to 0 after destroy()">
+          <span>listeners <b data-k="listeners">–</b></span><span>observers <b data-k="observers">–</b></span><span>frames <b data-k="frames">–</b></span><span>timers <b data-k="timers">–</b></span>
+        </span>
+        <span class="sb-legend" aria-label="DATA lane key"><span><i class="k-orig"></i>Original</span><span><i class="k-back"></i>Backfilled</span><span><i class="k-corr"></i>Corrected</span><span><i class="k-drop"></i>Incomplete</span><span><i class="k-gap"></i>Gap</span></span>
+      </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

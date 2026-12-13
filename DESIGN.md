@@ -34,58 +34,64 @@ Terse, sentence case, no exclamation marks. Status words: `Live`, `Stale`, `Offl
 
 ## 3. Colours & typography
 
+A custom palette, not framework defaults. Every text pairing below passes WCAG AA (measured, including the glass panel composited over `--surface`).
+
 | Token | Value | Use |
 |---|---|---|
-| `--bg` | `#0A0B0D` | app background, outermost |
-| `--surface` | `#111318` | chart, header, toolbar |
-| `--surface-2` | `#171A21` | popovers, drawer, menus, crosshair labels |
-| `--border` | `rgba(255,255,255,0.06)` | every divider and hairline |
+| `--bg` | `#090B0F` | top bar, status bar, outermost frame |
+| `--surface` | `#0E1117` | the chart |
+| `--surface-2` | `#151A23` | menus, crosshair labels |
+| glass | `rgba(18,21,28,0.86)` + `blur(16px)` | the floating Faults list only |
+| hairline | `rgba(255,255,255,0.06)` | the two bar edges, timeline rail |
+| `--text-hi` | `#F5F7FA` | hero price, active tab, its 2px underline |
 | `--text` | `#EDEEF0` | values, primary text |
 | `--text-2` | `#9BA1AB` | labels, secondary text |
-| `--text-3` | `#7D838E` | axis labels, legend labels, hints (4.9:1 on `--surface`, 4.6:1 on `--surface-2`: passes WCAG AA) |
-| `--accent` | `#5B8CFF` | selection, focus ring, EMA line, links |
-| `--up` | `#1FC07F` | up candles, positive deltas |
-| `--down` | `#F0525E` | down candles, negative deltas |
-| `--warn` | `#F5A524` | Stale status only |
+| `--text-3` | `#7D838E` | axis labels, hints, micro-labels (5.2:1 on `--bg`, 4.6:1 on `--surface-2`) |
+| `--accent` | `#5AB8FF` | focus ring and the EMA line, nothing else |
+| `--up` | `#2BD9A1` | up candles, positive deltas, up glow |
+| `--down` | `#FF5A6E` | down candles, negative deltas, down glow, Destroy hover |
+| `--warn` | `#F2B33D` | Stale status, Corrected lane |
+
+DATA lane: Original `rgba(255,255,255,.2)` · Backfilled `#5AB8FF` · Corrected `#F2B33D` · Incomplete `rgba(255,90,110,.6)` · Gap `#FF5A6E`. The same dots appear on fault rows (the colour that fault produces) and in the status-bar key.
 
 Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas renderer mirrors them in `packages/render-canvas/theme.ts`.
 
-**Geometry:** 4/8px spacing grid only · radius 10px on controls, 14px on the drawer and popovers, 0 on the main layout (edge to edge) · hairlines are exactly 1px `--border`.
+**Geometry:** 4/8px grid · no radius on the layout · 6px on the delta pill · 8px on rows · 16px on the floating panel · hairlines are exactly 1px.
 
-**Type:** Manrope for UI text (`font-variant-numeric: tabular-nums` wherever it shows a number); DM Mono for every number: prices, deltas, timestamps, axes, OHLC values, counters. Both self-hosted via @fontsource. Scale: 12 / 13 / 15 / 20 / 32px (32 = hero price only). Weights: 400 and 500; Manrope 600 only for emphasis (DM Mono tops out at 500, so the hero price is 500).
+**Type:** Manrope for UI text; DM Mono for every number (prices, deltas, timestamps, axes, OHLC, counters, timeframe tabs, status bar). Both self-hosted via @fontsource. Hero price 34px DM Mono 500, tracking −0.02em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Status bar mono 11px.
 
 ## 4. Materials
 
-- The viewport is one instrument panel: header, toolbar and chart sit edge to edge on `--surface`, separated by 1px `--border` hairlines. No floating cards, no gaps showing `--bg` between them.
-- Depth comes from the three surface levels, never from shadows on the main layout.
-- Elevated things (drawer, popovers, menus, toasts) are `--surface-2` with a 1px top-edge highlight: `box-shadow: inset 0 1px 0 rgba(255,255,255,0.06)`, plus one soft shadow `0 8px 24px rgba(0,0,0,0.4)`. Nothing else casts a shadow.
-- Focus ring: 2px `--accent`, 2px offset, visible on keyboard focus only.
+- **No bordered boxes around controls, anywhere.** Tabs, toggles and actions are plain text; state is shown by brightness, a 2px underline or a filled dot. Hover brightens text; press scales to 0.97.
+- The layout is edge to edge: top bar and status bar on `--bg`, chart on `--surface`, separated by 1px hairlines. No cards.
+- **Glass exists exactly once:** the floating Faults list, because it is the one layer that sits above the work. 1px `rgba(255,255,255,.08)` inner edge, 1px top highlight, one soft shadow.
+- **One ambient light:** a radial glow at the top edge, tinted by the 24h direction (green up, red down), max 5% opacity, cross-fading over 600 ms. It is data, not decoration: it encodes the market's direction at a glance.
+- Focus ring: 2px `--accent`, keyboard focus only.
 
 ## 5. Layout
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ Tape  BTC/USD ▾   47,557.27   +0.42%   EMA 47,507.98       ● Live     │ header 56px
-│ BTC/USD is up 0.42% over 24h, above its 20 EMA; RSI 58; normal vol.   │ summary line 28px, --text-2
-├──────────────────────────────────────────────────────────────────────┤
-│ [1m|5m|15m]  EMA  RSI            ⌘K   38 ms · 60 fps    Agent API →  │ toolbar 44px
-├──────────────────────────────────────────────────────────────────────┤
-│ O 47,550.10 H 47,561.00 L 47,548.20 C 47,557.27                      │ legend overlay, top-left
-│                                                                      │
-│                 candlesticks + EMA(20) + event markers                │ pane 1
-│                                                    [Back to live →]  │
-├──────────────────────────────────────────────────────────────────────┤
-│                 RSI(14), 30/70 guides                                 │ pane 2, ~22% height
-└──────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ BTC/USD ▾  47,677.45 (▲+0.05% 24h)    1m 5m 15m 1h    ● Integrity ● Robust …  Faults Harness │ top bar 56px
+│                                         ‾‾                                     │
+├──────────────────────────────────────────────────────────┬───────────────────┤
+│ O … H … L … C …                                          │ ╭ FAULT INJECTION ╮│
+│ EMA 20 …                                                 │ │ ORDER           ││
+│                                                          │ │ Duplicate ×5 ○ 1││
+│        candles + EMA + tick trail          price axis    │ │ …               ││ floating list, inset 16px
+│                                                          │ │ EVENTS timeline ││ (open ≥1280px)
+│ DATA lane ▁▁▁▁▁▁▁▁                                       │ │ Destroy chart   ││
+├──────────────────────────────────────────────────────────┴─╰─────────────────╯┤
+│ ● Live · rtt 340 ms   2,002 bars 0 dup 0 corr 0 gaps   listeners 13 …   ● Original ● Backfilled … │ status bar 24px
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. **Header:** `Tape` wordmark (13px, `--text-3`) · symbol switcher `BTC/USD ▾` · hero price 32px mono · delta badge (`+0.42%` in `--up`/`--down`, no background fill, or a 10% tint at most) · `EMA` readout · status dot + word, right-aligned.
-2. **Summary line:** the `/summary` narrative in 13px `--text-2`. Updates in place with a crossfade (base duration).
-3. **Toolbar:** segmented timeframe control · `EMA` and `RSI` toggles · `⌘K` trigger (stretch) · latency + FPS readout in mono 12px · `Agent API` button opening the drawer.
-4. **Chart:** full-bleed. OHLC legend top-left as direct DOM (never React state). "Back to live →" pill bottom-right, only when scrolled away from the latest bar.
-5. **Agent API drawer** (right, 420px, `--surface-2`): endpoint list with method + path in mono, a live JSON preview of the selected endpoint (syntax colours from tokens only: keys `--text-2`, strings `--text`, numbers `--accent`), `Copy` per endpoint, `Copy agent link` for the current view, `Ask Gemini` button with the 3-sentence answer shown below it (with a loading state, and a timestamp of when it was generated).
+1. **Top bar (56px):** left = symbol ▾, hero price, 24h delta as a soft-tinted pill; centre = timeframe tabs as plain mono text with one 2px underline that slides to the active tab (180 ms, transform only); right = overlay toggles (dot filled = on, hollow = off, dot colour = what the overlay draws), a hairline divider, then `Faults` and `Harness` as text buttons.
+2. **Chart:** full-bleed. While the Faults list is open (desktop), the chart gives up its right edge so the list never covers the price axis or the live candle. The chart is resized once, before the list slides in and after it slides out, never per frame.
+3. **Faults list:** rows, not buttons, grouped ORDER / LOSS / VALUES. Each row: name · DATA-lane dot · keycap 1–8. Then an events timeline (mono timestamps, coloured dots, newest slides in), then `Destroy chart` as a quiet row that turns red on hover, then a footer with the shortcuts. Keys: 1–8 fire, F toggles, Esc closes; ignored while typing.
+4. **Status bar (24px, mono 11px):** connection + real round-trip latency · bars / dup / corr / gaps · runtime listeners / observers / frames / timers (green at zero) · DATA lane key.
 
-**Mobile (<768px):** header shows price, delta, status only · summary line wraps to 2 lines max · toolbar scrolls horizontally · RSI pane hidden by default · drawer becomes a bottom sheet · touch pan and pinch zoom on the chart.
+**Mobile (<768px):** top bar = symbol + price + delta · timeframes, Faults, overlays and Harness share one sideways-scrolling text row · Faults opens as a bottom sheet · status bar shows connection + latency only · keycaps and the shortcut footer are hidden on touch devices.
 
 ## 6. Chart styling
 
@@ -101,15 +107,17 @@ Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas
 
 | Token | Value |
 |---|---|
-| fast | 120 ms (press, hover) |
-| base | 180 ms (tabs, menus, tooltips, crossfades) |
-| slow | 260 ms (drawer, page load) |
-| easing | `[0.22, 1, 0.36, 1]` |
-| spring | `{ type: "spring", stiffness: 500, damping: 40 }` |
+| press | 120 ms, scale 0.97 |
+| hover | 140 ms, colour only |
+| tab underline | 180 ms, `cubic-bezier(0.32,0.72,0,1)`, translate + scaleX |
+| panel slide | 260 ms, same curve; opacity 200 ms |
+| glow cross-fade | 600 ms `ease` |
+| intro | top bar fades down 8px (420 ms) → chart fades + scales 0.99→1 (520 ms, +60 ms) → panel slides in last (+280 ms); all done < 700 ms |
+| ease-out | `cubic-bezier(0.23,1,0.32,1)` |
 
-- Animate `transform` and `opacity` only. Motion values, never React state, for anything that updates per tick.
-- Never animate chart data, never delay a price for an animation.
-- `prefers-reduced-motion`: no pulses, no tints, no stagger; instant state changes.
+- Animate `transform` and `opacity` only. Never animate chart data, never delay a price or the data load for an animation: the intro is CSS and runs while history loads.
+- Keyboard-fired faults flash the row (360 ms background fade) so the shortcut has visible feedback; the panel toggle by key slides like a click does.
+- `prefers-reduced-motion`: no intro, no slides, no flashes, no halo; instant state changes.
 
 ## 8. Feedback map (the "haptics")
 

@@ -17,7 +17,7 @@ test('svg: the same Scene the canvas paints renders to a stable SVG string in pl
   assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480"'));
   assert.ok(!svg.includes('NaN') && !svg.includes('undefined'));
   assert.equal((svg.match(/<g/g) ?? []).length, (svg.match(/<\/g>/g) ?? []).length, 'groups balanced');
-  for (const colour of ['#5B8CFF', '#F5A524', '#F0525E']) assert.ok(svg.includes(colour), `lane shows ${colour}`);
+  for (const colour of ['#5AB8FF', '#F2B33D', '#FF5A6E']) assert.ok(svg.includes(colour), `lane shows ${colour}`);
   assert.ok(svg.includes('>DATA</text>'));
   assert.ok(svg.includes('↑'), 'clipped outlier wick is labelled on the axis');
   golden('chart', svg);
