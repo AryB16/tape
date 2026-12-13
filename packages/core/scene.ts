@@ -368,7 +368,9 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
   let maxW = 0;
   let row = 0;
   const textOps: DrawOp[] = [];
-  p.legend.forEach((line, k) => {
+  // short plots (small embeds, multi-chart grids) keep only the OHLC line: the chart is the point
+  const compact = L.plot.h < 240;
+  (compact ? p.legend.slice(0, 1) : p.legend).forEach((line, k) => {
     if (k > 0) row++;
     let x = 10;
     const maxChars = Math.max(4, Math.floor((right - 10) / m.charWidth));

@@ -33,6 +33,17 @@
   pre { margin: 0; overflow: auto; color: var(--text-2); line-height: 1.55; max-height: 420px; }
   .wide { grid-column: 1 / -1; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; min-width: 0; }
+  .card .head { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .card .head b { font-weight: 500; }
+  .card .head .px { margin-left: auto; color: var(--text); }
+  .card .plot { height: 200px; }
+  .card.dead .plot { display: grid; place-items: center; color: var(--text-3); }
+  .card .meta { padding: 6px 10px 0; color: var(--text-2); min-height: 3.2em; white-space: pre-line; }
+  .card .row { margin: 6px 10px 10px; }
+  .totals { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
+  .totals b { font-weight: 500; color: var(--text); }
 </style>
 </head>
 <body>
@@ -65,7 +76,14 @@
   </section>
 
   <section class="wide">
-    <h2>3 · TypeScript</h2>
+    <h2>3 · Four charts, one page</h2>
+    <p>Four independent instances: two symbols, four timeframes, fed by one socket that this page opens itself. Destroy any one: the other three keep ticking, and the page totals drop by exactly that chart's share. "Duplicate" re-sends the last tick to one chart only, so only its counter moves.</p>
+    <div class="multi" id="multi"></div>
+    <div class="totals mono" id="totals"></div>
+  </section>
+
+  <section class="wide">
+    <h2>4 · TypeScript</h2>
     <p><code>examples/quickstart.ts</code>, typechecked with the repo.</p>
     <pre id="ts">loading…</pre>
   </section>
@@ -136,6 +154,69 @@
   $('#fdestroy').onclick = () => send('destroy');
   $('#freload').onclick = () => { frame.src = frame.src; $('#frameOut').textContent = '–'; };
   frame.addEventListener('load', () => setTimeout(() => send('ping'), 800));
+
+  // ---------- 3 · four instances ----------
+  const RELAY = 'https://relay-production-5d11cb0a.up.railway.app';
+  const SPECS = [['BTC/USD', '1m'], ['ETH/USD', '1m'], ['BTC/USD', '15m'], ['ETH/USD', '1h']];
+  const history = {}, lastTick = {};
+  const sum = c => c.listeners + c.observers + c.frames + c.timers;
+  const minus = (a, b) => ({ listeners: a.listeners - b.listeners, observers: a.observers - b.observers, frames: a.frames - b.frames, timers: a.timers - b.timers });
+  const price = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const slots = SPECS.map(([symbol, tf], i) => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<div class="head"><b>${symbol}</b><span class="mono">${tf}</span><span class="px mono">–</span></div>
+      <div class="plot"></div><div class="meta mono"></div>
+      <div class="row"><button data-act="dup">Duplicate</button><button data-act="destroy">destroy()</button><button data-act="create">Create again</button></div>`;
+    $('#multi').append(el);
+    const slot = { symbol, tf, el, chart: null, share: null };
+    el.querySelector('[data-act=dup]').onclick = () => slot.chart && !slot.chart.getState().destroyed && lastTick[symbol] && slot.chart.pushTick(lastTick[symbol]);
+    el.querySelector('[data-act=destroy]').onclick = () => {
+      if (!slot.chart || slot.chart.getState().destroyed) return;
+      slot.chart.destroy();
+      el.classList.add('dead');
+      el.querySelector('.plot').textContent = 'destroyed';
+    };
+    el.querySelector('[data-act=create]').onclick = () => make(slot);
+    return slot;
+  });
+  function make(slot) {
+    if (slot.chart && !slot.chart.getState().destroyed) return;
+    slot.el.classList.remove('dead');
+    const plot = slot.el.querySelector('.plot');
+    plot.textContent = '';
+    const before = Tape.resourceCounts();
+    slot.chart = Tape.createChart(plot, { timeframe: slot.tf });
+    slot.share = minus(Tape.resourceCounts(), before);
+    if (history[slot.symbol]) slot.chart.setHistory(history[slot.symbol]);
+  }
+  function drawMulti() {
+    for (const s of slots) {
+      if (!s.chart) continue;
+      const st = s.chart.getState();
+      s.el.querySelector('.px').textContent = !st.destroyed && st.lastBar ? price.format(st.lastBar.close) : '–';
+      s.el.querySelector('.meta').innerHTML = st.destroyed
+        ? `<span class="ok">released its ${s.share.listeners} listeners and ${s.share.observers} observer</span>`
+        : `ticks ${st.stats.ticksApplied} · dup ${st.stats.duplicates} · ${st.bars} bars\nholds ${s.share.listeners} listeners · ${s.share.observers} observer`;
+    }
+    const c = Tape.resourceCounts();
+    const live = slots.filter(s => s.chart && !s.chart.getState().destroyed).length + (chart && !chart.getState().destroyed ? 1 : 0);
+    $('#totals').innerHTML = `<span>page totals (all ${live} live chart${live === 1 ? '' : 's'} on this page, section 1 included)</span><span><b>${c.listeners}</b> listeners</span><span><b>${c.observers}</b> observers</span><span><b>${c.frames}</b> frames</span><span><b>${c.timers}</b> timers</span>`;
+  }
+  Promise.all(['BTC/USD', 'ETH/USD'].map(sym =>
+    fetch(`${RELAY}/history?symbol=${encodeURIComponent(sym)}`).then(r => r.json()).then(d => { history[sym] = d.bars; })
+  )).catch(() => {}).finally(() => {
+    slots.forEach(make);
+    // one socket for the page, fanned out by the page: the library holds no shared connection or state
+    const ws = new WebSocket(RELAY.replace(/^http/, 'ws') + '/stream?symbols=' + encodeURIComponent('BTC/USD,ETH/USD'));
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.type !== 'tick') return;
+      lastTick[m.symbol] = m;
+      for (const s of slots) if (s.symbol === m.symbol && s.chart && !s.chart.getState().destroyed) s.chart.pushTick(m);
+    };
+  });
+  setInterval(drawMulti, 400);
 
   fetch('/quickstart.ts').then(r => r.ok ? r.text() : Promise.reject()).then(t => $('#ts').textContent = t, () => $('#ts').textContent = 'see examples/quickstart.ts in the repo');
 </script>
