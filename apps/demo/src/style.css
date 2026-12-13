@@ -202,13 +202,13 @@ button, select { font: inherit; color: inherit; }
   transition: color 140ms var(--ease), background-color 140ms var(--ease); }
 @media (hover: hover) and (pointer: fine) { .icon:hover { color: var(--text-hi); background: rgba(255, 255, 255, 0.05); } }
 
-.fault-groups { display: grid; gap: 14px; flex: none; padding: 0 4px; }
-.fgroup { display: grid; gap: 6px; }
+.fault-groups { display: grid; gap: 16px; flex: none; }
+.fgroup { display: grid; gap: 2px; }
 /* group label + what kind of fault it is, so the list reads as a test plan, not a menu */
-.ghead { display: flex; align-items: baseline; gap: 8px; padding: 0 6px; min-width: 0; }
+.ghead { display: flex; align-items: baseline; gap: 8px; padding: 0 8px 2px; min-width: 0; }
 .gcap { font-size: 11px; line-height: 16px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* each group sits in a recessed well: one card per kind of failure */
-.fcard { display: grid; gap: 1px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); box-shadow: inset 0 0 0 1px var(--hairline); }
+/* rows sit straight on the panel: groups are set apart by space and their caption, not by boxes */
+.fcard { display: grid; gap: 0; }
 .ftext { display: grid; gap: 1px; min-width: 0; }
 .ftext .name { line-height: 18px; }
 /* what you should see happen: the expected result, visible without hovering */
@@ -270,27 +270,19 @@ button, select { font: inherit; color: inherit; }
 .log li[data-kind='ok']::before { background: var(--text-2); }
 
 /* Destructive action: highlighted in restrained semantic red, with what it proves underneath */
-.panel-foot { flex: none; display: grid; gap: 6px; padding: 0 4px; }
-.foot-note { margin: 0; text-align: center; font-size: 11px; line-height: 15px; color: var(--text-3); }
-.frow.danger {
-  flex: none;
-  min-height: 36px;
-  grid-template-columns: 1fr;
-  justify-items: center;
-  text-align: center;
-  font-weight: 500;
-  color: var(--down);
-  background: rgba(255, 90, 110, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(255, 90, 110, 0.3);
-  transition: background-color 140ms var(--ease), box-shadow 140ms var(--ease), color 140ms var(--ease), transform 120ms var(--ease);
-}
+.panel-foot { flex: none; display: grid; gap: 2px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--hairline); }
+.foot-note { margin: 0; padding: 0 8px; font-size: 11px; line-height: 15px; color: var(--text-3); }
+.frow.danger { flex: none; font-weight: 500; color: var(--down); }
 @media (hover: hover) and (pointer: fine) {
-  .frow.danger:hover {
-    color: #ff7a8a;
-    background: rgba(255, 90, 110, 0.2);
-    box-shadow: inset 0 0 0 1px rgba(255, 90, 110, 0.5);
-  }
+  .frow.danger:hover { color: #ff7a8a; background: rgba(255, 90, 110, 0.1); }
 }
+
+/* panel opening: its sections settle in one after another (transform + opacity only, once per open) */
+.panel > * { opacity: 0; transform: translateY(4px); transition: opacity 160ms var(--ease), transform 160ms var(--ease); }
+.panel.open > * { opacity: 1; transform: none; transition-duration: 280ms; }
+.panel.open > :nth-child(2) { transition-delay: 40ms; }
+.panel.open > :nth-child(3) { transition-delay: 90ms; }
+.panel.open > :nth-child(4) { transition-delay: 130ms; }
 
 /* ---------- bottom telemetry & legend bar: structured 30px strip, mono 11px ---------- */
 .statusbar {
