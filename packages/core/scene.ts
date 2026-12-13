@@ -375,12 +375,20 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
     let x = 10;
     const maxChars = Math.max(4, Math.floor((right - 10) / m.charWidth));
     line.forEach((span, j) => {
-      const text = span.text.length > maxChars ? span.text.slice(0, maxChars - 1) + '…' : span.text;
+      let text = span.text.length > maxChars ? span.text.slice(0, maxChars - 1) + '…' : span.text;
+      // the value after a glued label stays on the label's row, truncated if it must be
+      const afterLabel = j > 0 && line[j - 1].glue && x > 10;
+      if (afterLabel && x + text.length * m.charWidth > right) {
+        const fit = Math.floor((right - x) / m.charWidth);
+        if (fit >= 8) text = text.slice(0, fit - 1) + '…';
+      }
       const w = text.length * m.charWidth;
-      // keep a label with its value, unless the pair can't fit on one row anyway
-      const nextW = span.glue && line[j + 1] ? (Math.min(line[j + 1].text.length, maxChars) + 1) * m.charWidth : 0;
-      const next = 10 + w + nextW <= right ? nextW : 0;
-      if (x > 10 && x + w + next > right) {
+      // a label moves to a new row with (at least the start of) its value
+      const nextW = span.glue && line[j + 1] ? (Math.min(line[j + 1].text.length, 8) + 1) * m.charWidth : 0;
+      if (!afterLabel && x > 10 && x + w + nextW > right) {
+        row++;
+        x = 10;
+      } else if (afterLabel && x + w > right) {
         row++;
         x = 10;
       }

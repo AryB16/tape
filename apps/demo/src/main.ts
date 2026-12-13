@@ -338,6 +338,23 @@ function log(kind: string, text: string): void {
   li.append(t, sp);
   el.log.prepend(li);
   while (el.log.childElementCount > 60) el.log.lastElementChild!.remove();
+  slideIn(li);
+}
+
+/**
+ * Newest row slides in; the rows below glide down by its height (FLIP) instead of jumping.
+ * WAAPI on transform/opacity only; interruptible (a burst of events just retargets).
+ */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function slideIn(li: HTMLElement): void {
+  if (reduceMotion.matches || el.log.scrollTop > 0) return;
+  const h = li.offsetHeight;
+  const ease = 'cubic-bezier(0.23, 1, 0.32, 1)';
+  li.animate([{ transform: 'translateY(-6px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: ease });
+  let row = li.nextElementSibling as HTMLElement | null;
+  for (let i = 0; row && i < 12; i++, row = row.nextElementSibling as HTMLElement | null) {
+    row.animate([{ transform: `translateY(${-h}px)` }, { transform: 'none' }], { duration: 220, easing: ease, composite: 'add' });
+  }
 }
 
 setInterval(() => {

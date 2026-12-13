@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#111318" />
+    <meta name="theme-color" content="#0a0b0d" />
     <title>Tape · a lean, portable charting library</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -59,24 +59,24 @@
             <div class="fgroup" role="group" aria-labelledby="gOrder">
               <span class="group-label" id="gOrder">Order</span>
               <div class="fbtns">
-                <button data-fault="dup">Duplicate ×5</button>
-                <button data-fault="reorder">Reorder ×4</button>
-                <button data-fault="replay">Replay 30</button>
+                <button data-fault="dup" title="Duplicate ×5 · no mark: duplicates are ignored"><i class="k-none" aria-hidden="true"></i>Duplicate ×5</button>
+                <button data-fault="reorder" title="Reorder ×4 · marks bars Incomplete until the stragglers arrive"><i class="k-drop" aria-hidden="true"></i>Reorder ×4</button>
+                <button data-fault="replay" title="Replay 30 · marks bars Backfilled"><i class="k-back" aria-hidden="true"></i>Replay 30</button>
               </div>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gLoss">
               <span class="group-label" id="gLoss">Loss</span>
               <div class="fbtns">
-                <button data-fault="drop">Drop 75 s</button>
-                <button data-fault="disconnect">Disconnect</button>
+                <button data-fault="drop" title="Drop 75 s · marks bars Incomplete, then Gap or Backfilled"><i class="k-drop" aria-hidden="true"></i>Drop 75 s</button>
+                <button data-fault="disconnect" title="Disconnect · marks bars Backfilled"><i class="k-back" aria-hidden="true"></i>Disconnect</button>
               </div>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gValues">
               <span class="group-label" id="gValues">Values</span>
               <div class="fbtns">
-                <button data-fault="late-tick">Late tick</button>
-                <button data-fault="late-bar">Provider fix</button>
-                <button data-fault="spike">Spike</button>
+                <button data-fault="late-tick" title="Late tick · marks the bar Corrected"><i class="k-corr" aria-hidden="true"></i>Late tick</button>
+                <button data-fault="late-bar" title="Provider fix · marks the bar Corrected"><i class="k-corr" aria-hidden="true"></i>Provider fix</button>
+                <button data-fault="spike" title="Spike · no mark: a real print, clipped by robust scale"><i class="k-none" aria-hidden="true"></i>Spike</button>
               </div>
             </div>
           </div>
@@ -92,7 +92,7 @@
           <section class="events">
             <h2 class="sec-head">Events</h2>
             <div class="stats mono" id="stats"></div>
-            <ol class="log mono" id="log" aria-live="polite"></ol>
+            <div class="well"><ol class="log mono" id="log" aria-live="polite"></ol></div>
           </section>
 
           <section class="runtime">
