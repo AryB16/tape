@@ -1,0 +1,216 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BarStore } from '../store.ts';
+import { Provenance } from '../types.ts';
+import type { Bar } from '../types.ts';
+
+const T0 = 1_765_600_000 - (1_765_600_000 % 60); // a minute boundary
+const bar = (i: number, o = 100, h = 101, l = 99, c = 100.5, volume?: number): Bar => ({ time: T0 + i * 60, open: o, high: h, low: l, close: c, volume });
+const hist = (n: number) => Array.from({ length: n }, (_, i) => bar(i, 100 + i, 101 + i, 99 + i, 100.5 + i));
+
+test('setHistory sorts, floors to the bucket, dedupes (last wins), drops invalid bars', () => {
+  const s = new BarStore();
+  const r = s.setHistory([
+    bar(2),
+    { ...bar(0), time: T0 + 17 }, // floored to T0
+    bar(1),
+    { ...bar(1), close: 100.9 }, // same bucket later in input wins
+    { time: T0 + 180, open: 1, high: 0.5, low: 0.9, close: 1 }, // invalid: high < open
+    { time: NaN, open: 1, high: 1, low: 1, close: 1 },
+  ]);
+  assert.equal(r.accepted, 3);
+  assert.equal(r.rejected, 2);
+  assert.deepEqual(s.series.time, [T0, T0 + 60, T0 + 120]);
+  assert.equal(s.series.close[1], 100.9);
+});
+
+test('history gaps are reported, never filled', () => {
+  const s = new BarStore();
+  const r = s.setHistory([bar(0), bar(1), bar(5), bar(6)]);
+  assert.deepEqual(r.gaps, [{ from: T0 + 120, to: T0 + 300, bars: 3 }]);
+  assert.equal(s.length, 4, 'no candles invented');
+});
+
+test('duplicate bar is a no-op', () => {
+  const s = new BarStore();
+  s.setHistory(hist(5));
+  const r = s.upsertBar(hist(5)[3]);
+  assert.equal(r.status, 'duplicate');
+  assert.equal(s.stats.duplicates, 1);
+  assert.equal(s.series.flags[3], Provenance.original);
+});
+
+test('same bucket, new values: newest bar is a live update; older bar is a correction', () => {
+  const s = new BarStore();
+  s.setHistory(hist(5));
+  const live = s.upsertBar({ ...hist(5)[4], close: 104.9 });
+  assert.equal(live.status, 'applied');
+  assert.equal(live.correction, undefined);
+  assert.equal(s.series.flags[4], Provenance.original);
+
+  const old = s.upsertBar({ ...hist(5)[2], close: 102.2 });
+  assert.equal(old.correction?.kind, 'replaced');
+  assert.equal(old.correction?.before?.close, 102.5);
+  assert.equal(s.series.flags[2] & Provenance.corrected, Provenance.corrected);
+  assert.equal(s.series.close[2], 102.2);
+});
+
+test('upsert is idempotent: applying the same bar twice equals applying it once', () => {
+  const a = new BarStore();
+  const b = new BarStore();
+  a.setHistory(hist(5));
+  b.setHistory(hist(5));
+  const x = { ...bar(7), close: 100.7 };
+  a.upsertBar(x);
+  b.upsertBar(x);
+  b.upsertBar(x);
+  assert.deepEqual(a.series.close, b.series.close);
+  assert.deepEqual(a.series.time, b.series.time);
+});
+
+test('out-of-order bar is inserted in place and flagged, gap closes', () => {
+  const s = new BarStore();
+  s.setHistory([bar(0), bar(1), bar(3)]);
+  const r = s.upsertBar(bar(2));
+  assert.equal(r.correction?.kind, 'late-bar');
+  assert.deepEqual(s.series.time, [T0, T0 + 60, T0 + 120, T0 + 180]);
+  assert.ok(s.series.flags[2] & Provenance.corrected);
+  assert.deepEqual(s.gaps(), []);
+});
+
+test('appending past a hole reports the gap and draws nothing in it', () => {
+  const s = new BarStore();
+  s.setHistory(hist(3));
+  const r = s.applyTick({ time: T0 + 5 * 60 + 3, price: 110 });
+  assert.deepEqual(r.gap, { from: T0 + 180, to: T0 + 300, bars: 2 });
+  assert.equal(s.length, 4);
+  assert.equal(s.stats.gapsOpened, 1);
+});
+
+test('tick into the newest bucket: high/low/close move, no correction', () => {
+  const s = new BarStore();
+  s.setHistory(hist(3)); // last bar: o102 h103 l101 c102.5
+  const t = T0 + 120;
+  s.applyTick({ time: t + 10, price: 103.5, receivedAt: (t + 10) * 1000 });
+  s.applyTick({ time: t + 20, price: 100.5, receivedAt: (t + 20) * 1000 });
+  const r = s.applyTick({ time: t + 30, price: 102, receivedAt: (t + 30) * 1000 });
+  assert.equal(r.correction, undefined);
+  assert.deepEqual(s.series.bar(2), { time: t, open: 102, high: 103.5, low: 100.5, close: 102, volume: 0 });
+});
+
+test('out-of-order tick in the same bucket: merges high/low, close only if newer', () => {
+  const s = new BarStore();
+  s.setHistory([]);
+  const t = T0;
+  s.applyTick({ time: t + 1, price: 100, receivedAt: (t + 1) * 1000 });
+  s.applyTick({ time: t + 30, price: 101, receivedAt: (t + 30) * 1000 });
+  // arrives late: happened at t+10, lower than anything seen
+  const r = s.applyTick({ time: t + 10, price: 99, receivedAt: (t + 10) * 1000 });
+  const b = s.series.bar(0);
+  assert.equal(b.low, 99);
+  assert.equal(b.close, 101, 'close is still the newest tick');
+  assert.equal(b.open, 100);
+  assert.equal(r.correction?.kind, 'late-tick');
+});
+
+test('a tick older than the first tick of its bucket moves the open', () => {
+  const s = new BarStore();
+  s.applyTick({ time: T0 + 20, price: 100, receivedAt: (T0 + 20) * 1000 });
+  s.applyTick({ time: T0 + 5, price: 98, receivedAt: (T0 + 5) * 1000 });
+  assert.equal(s.series.open[0], 98);
+  assert.equal(s.series.close[0], 100);
+});
+
+test('late tick for an older bucket: high/low widen, provider close is kept, correction emitted', () => {
+  const s = new BarStore();
+  s.setHistory(hist(5)); // bar 2: o102 h103 l101 c102.5
+  const r = s.applyTick({ time: T0 + 120 + 30, price: 104, receivedAt: Date.now() });
+  assert.equal(r.correction?.kind, 'late-tick');
+  assert.equal(s.series.high[2], 104);
+  assert.equal(s.series.close[2], 102.5);
+  assert.ok(s.series.flags[2] & Provenance.corrected);
+});
+
+test('late tick that changes nothing is a no-op and not a correction', () => {
+  const s = new BarStore();
+  s.setHistory(hist(5));
+  const r = s.applyTick({ time: T0 + 120 + 30, price: 102, receivedAt: 1 });
+  assert.equal(r.status, 'noop');
+  assert.equal(s.series.flags[2], Provenance.original);
+});
+
+test('duplicate tick (same receive time and price) is a no-op: volume is not double counted', () => {
+  const s = new BarStore();
+  const tick = { time: T0 + 3, price: 100, volume: 2, receivedAt: (T0 + 3) * 1000 + 250 };
+  s.applyTick(tick);
+  const r = s.applyTick(tick);
+  assert.equal(r.status, 'duplicate');
+  assert.equal(s.series.volume[0], 2);
+});
+
+test('tick before the retained window is rejected, not guessed', () => {
+  const s = new BarStore();
+  s.setHistory(hist(3));
+  const r = s.applyTick({ time: T0 - 600, price: 50 });
+  assert.equal(r.status, 'rejected');
+  assert.equal(s.length, 3);
+});
+
+test('invalid inputs are rejected', () => {
+  const s = new BarStore();
+  assert.equal(s.applyTick({ time: T0, price: NaN }).status, 'rejected');
+  assert.equal(s.applyTick({ time: T0, price: -1 }).status, 'rejected');
+  assert.equal(s.upsertBar({ time: T0, open: 1, high: 2, low: 3, close: 1 }).status, 'rejected');
+  assert.equal(s.stats.rejected, 3);
+});
+
+test('reconnect replay: re-sending bars we already have is a no-op; the hole is backfilled and flagged', () => {
+  const s = new BarStore();
+  const all = hist(10);
+  s.setHistory(all.slice(0, 5));
+  // disconnected for bars 5..7; live resumed at bar 8
+  s.upsertBar(all[8]);
+  s.upsertBar(all[9]);
+  assert.equal(s.gaps().length, 1);
+  // backfill from the last known bucket (4), overlapping both ends
+  const results = all.slice(4, 10).map((b) => s.upsertBar(b, 'backfill'));
+  assert.deepEqual(
+    results.map((r) => r.status),
+    ['duplicate', 'applied', 'applied', 'applied', 'duplicate', 'duplicate'],
+  );
+  assert.deepEqual(s.gaps(), []);
+  assert.deepEqual(s.series.time, all.map((b) => b.time));
+  assert.deepEqual([5, 6, 7].map((i) => s.series.flags[i]), [Provenance.backfill, Provenance.backfill, Provenance.backfill]);
+  // replaying the whole backfill again changes nothing
+  const again = all.map((b) => s.upsertBar(b, 'backfill').status);
+  assert.ok(again.every((st) => st === 'duplicate'));
+});
+
+test('backfill that disagrees with what we built live is a correction, not silent', () => {
+  const s = new BarStore();
+  s.setHistory(hist(3));
+  s.applyTick({ time: T0 + 180 + 5, price: 200 });
+  s.applyTick({ time: T0 + 240 + 5, price: 201 }); // bar 3 no longer newest
+  const r = s.upsertBar({ time: T0 + 180, open: 199, high: 202, low: 198, close: 200.5 }, 'backfill');
+  assert.equal(r.correction?.kind, 'replaced');
+  assert.ok(s.series.flags[3] & Provenance.corrected);
+});
+
+test('retention cap trims the oldest bars and their ticks', () => {
+  const s = new BarStore({ maxBars: 100 });
+  s.setHistory(hist(100));
+  for (let i = 100; i < 115; i++) s.upsertBar(bar(i));
+  assert.ok(s.length <= 110);
+  assert.equal(s.series.time[s.length - 1], T0 + 114 * 60);
+  assert.ok(s.stats.trimmed > 0);
+});
+
+test('ticks are retained per bucket in order, for the newest buckets only', () => {
+  const s = new BarStore({ tickBuckets: 2 });
+  for (let m = 0; m < 4; m++) {
+    for (const k of [30, 10, 20]) s.applyTick({ time: T0 + m * 60 + k, price: 100 + k, receivedAt: (T0 + m * 60 + k) * 1000 });
+  }
+  assert.equal(s.ticksOf(T0), undefined);
+  const last = s.ticksOf(T0 + 180)!;
+  assert.deepEqual(last.price, [110, 120, 130]);
+});

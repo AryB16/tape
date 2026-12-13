@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "rootDir": "packages",
+    "outDir": "dist",
+    "noEmit": false,
+    "types": []
+  },
+  "include": ["packages/**/*.ts"],
+  "exclude": ["packages/**/test/**", "packages/chart/iife.ts"]
+}

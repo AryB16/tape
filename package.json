@@ -1,0 +1,29 @@
+{
+  "name": "tape-chart",
+  "version": "0.1.0",
+  "description": "A lean, portable candlestick charting library: pure TS core (no DOM) + Canvas 2D renderer.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/chart/index.js",
+  "types": "./dist/chart/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/chart/index.d.ts", "default": "./dist/chart/index.js" },
+    "./core": { "types": "./dist/core/index.d.ts", "default": "./dist/core/index.js" },
+    "./feed": { "types": "./dist/feed/index.d.ts", "default": "./dist/feed/index.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "test": "node --test packages/core/test/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:lib": "tsc -p tsconfig.build.json && esbuild packages/chart/iife.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tape.iife.js",
+    "dev": "vite apps/demo",
+    "build:demo": "npm run build:lib && vite build apps/demo && cp dist/tape.iife.js apps/demo/dist/tape.iife.js",
+    "build": "npm run build:lib"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2",
+    "@types/node": "^22.10.0"
+  }
+}

@@ -1,0 +1,168 @@
+// Plain data types shared by every layer. No classes with behaviour here, so a Dart/Kotlin
+// port can copy these 1:1 as records/data classes.
+
+export type Timeframe = '1m' | '5m' | '15m' | '1h';
+
+export const TF_SECONDS: Readonly<Record<Timeframe, number>> = {
+  '1m': 60,
+  '5m': 300,
+  '15m': 900,
+  '1h': 3600,
+};
+
+export const TIMEFRAMES: readonly Timeframe[] = ['1m', '5m', '15m', '1h'];
+
+/** One OHLC bar. `time` is the bucket start in UTC seconds. */
+export interface Bar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+}
+
+/**
+ * One trade/price event. `time` is UTC seconds (may be fractional, may be floored to the minute
+ * by the provider). `receivedAt` (ms) is used for ordering inside a bucket when present,
+ * because provider timestamps can be coarser than the event rate.
+ */
+export interface Tick {
+  time: number;
+  price: number;
+  volume?: number;
+  receivedAt?: number;
+}
+
+/** Where a bar's values came from. Drives the data-integrity lane. Bit flags. */
+export const Provenance = {
+  original: 0,
+  /** filled in after a reconnect / out of band */
+  backfill: 1,
+  /** changed after it was first shown: late tick, out-of-order bar, replaced older bar */
+  corrected: 2,
+  /** derived bucket that is missing some base bars inside it */
+  partial: 4,
+} as const;
+
+export type BarSource = 'live' | 'backfill';
+
+/** An interval with no data. [from, to) in UTC seconds, in base-timeframe buckets. */
+export interface Gap {
+  from: number;
+  to: number;
+  /** number of missing base buckets */
+  bars: number;
+}
+
+export type CorrectionKind =
+  | 'late-tick' // tick for an older bucket merged in
+  | 'late-bar' // bar inserted behind the last bar
+  | 'replaced' // existing older bar got different values
+  | 'gap-filled'; // a missing bucket got data
+
+export interface Correction {
+  kind: CorrectionKind;
+  time: number;
+  before?: Bar;
+  after: Bar;
+}
+
+export interface StoreStats {
+  bars: number;
+  ticksApplied: number;
+  duplicates: number;
+  corrections: number;
+  gapsOpened: number;
+  rejected: number;
+  trimmed: number;
+}
+
+// ---------- Scene: the only thing a renderer ever sees ----------
+
+/** Style tokens. The renderer maps them to real colours via its theme. */
+export type StyleToken =
+  | 'bg'
+  | 'surface'
+  | 'surface2'
+  | 'grid'
+  | 'border'
+  | 'text'
+  | 'text2'
+  | 'text3'
+  | 'accent'
+  | 'up'
+  | 'down'
+  | 'warn'
+  | 'crosshair'
+  | 'laneOriginal'
+  | 'laneBackfill'
+  | 'laneCorrected'
+  | 'laneGap'
+  | 'gapFill'
+  | 'trail';
+
+export type FontToken = 'axis' | 'legend' | 'label';
+
+export type DrawOp =
+  /** many axis-aligned rectangles, packed as x,y,w,h,x,y,w,h... */
+  | { op: 'rects'; style: StyleToken; alpha?: number; xywh: number[] }
+  /** many independent segments, packed x1,y1,x2,y2,... */
+  | { op: 'segments'; style: StyleToken; width: number; dash?: number[]; alpha?: number; xy: number[] }
+  /** one connected line, packed x,y,x,y,...; NaN breaks the line */
+  | { op: 'polyline'; style: StyleToken; width: number; alpha?: number; xy: number[] }
+  | {
+      op: 'text';
+      style: StyleToken;
+      font: FontToken;
+      x: number;
+      y: number;
+      text: string;
+      align: 'left' | 'center' | 'right';
+      baseline: 'top' | 'middle' | 'bottom';
+    }
+  /** a filled box with text inside (price/time labels) */
+  | {
+      op: 'label';
+      bg: StyleToken;
+      style: StyleToken;
+      font: FontToken;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      text: string;
+      align: 'left' | 'center' | 'right';
+    }
+  | { op: 'clip'; x: number; y: number; w: number; h: number }
+  | { op: 'unclip' };
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Layout {
+  width: number;
+  height: number;
+  plot: Rect;
+  priceAxis: Rect;
+  timeAxis: Rect;
+  lane: Rect | null;
+}
+
+export interface Scene {
+  layout: Layout;
+  /** redrawn when data or viewport change */
+  base: DrawOp[];
+  /** redrawn on pointer move: crosshair, legend */
+  overlay: DrawOp[];
+}
+
+export interface FontMetrics {
+  /** width of one monospace digit at the axis font size, px */
+  charWidth: number;
+  fontSize: number;
+}

@@ -1,0 +1,126 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ChartModel } from '../model.ts';
+import type { ModelEvent } from '../model.ts';
+import type { DrawOp } from '../types.ts';
+
+// These tests run the whole chart minus the screen in plain Node: the portability claim.
+
+const T0 = 1_765_584_000; // 00:00 UTC, divisible by 3600
+const hist = (n: number) =>
+  Array.from({ length: n }, (_, i) => {
+    const o = 100 + Math.sin(i / 7) * 3;
+    const c = o + Math.cos(i / 3);
+    return { time: T0 + i * 60, open: o, high: Math.max(o, c) + 0.5, low: Math.min(o, c) - 0.5, close: c };
+  });
+
+const make = () => {
+  const events: ModelEvent[] = [];
+  const m = new ChartModel({ timeZone: 'UTC', locale: 'en-GB' }, (e) => events.push(e));
+  m.setSize(800, 400);
+  return { m, events };
+};
+
+const countRects = (ops: DrawOp[], style: string) =>
+  ops.filter((o) => o.op === 'rects' && o.style === style).reduce((n, o) => n + (o as { xywh: number[] }).xywh.length / 4, 0);
+
+test('scene contains only the visible bars, however much history is loaded', () => {
+  const { m } = make();
+  m.setHistory(hist(20_000));
+  const sc = m.scene();
+  const candles = countRects(sc.base, 'up') + countRects(sc.base, 'down');
+  const st = m.getState();
+  assert.ok(candles > 50 && candles < 200, `drew ${candles}`);
+  assert.equal(st.baseBars, 20_000);
+  assert.ok(st.visible.bars < 200);
+});
+
+test('follows live: new bars keep the newest bar on screen; scrolled away, the view stays put', () => {
+  const { m } = make();
+  m.setHistory(hist(500));
+  m.scene();
+  const r0 = m.viewport.time.rightSlot;
+  m.pushTick({ time: T0 + 500 * 60 + 5, price: 101 });
+  assert.equal(m.viewport.time.rightSlot, r0 + 1);
+  m.pan(400); // look into the past
+  assert.equal(m.viewport.followLive, false);
+  const r1 = m.viewport.time.rightSlot;
+  m.pushTick({ time: T0 + 501 * 60 + 5, price: 101 });
+  assert.equal(m.viewport.time.rightSlot, r1, 'no jump while reading history');
+  m.scrollToLive();
+  assert.equal(m.viewport.followLive, true);
+});
+
+test('timeframe switch keeps candle size and stays live; derived bars agree with base', () => {
+  const { m } = make();
+  m.setHistory(hist(600));
+  const spacing = m.viewport.time.barSpacing;
+  m.setTimeframe('5m');
+  assert.equal(m.viewport.time.barSpacing, spacing);
+  assert.equal(m.getState().bars, 120);
+  const s5 = m.series('5m');
+  const s1 = m.series('1m');
+  assert.equal(s5.high[3], Math.max(...s1.high.slice(15, 20)));
+  m.setTimeframe('1h');
+  assert.equal(m.getState().bars, 10);
+  assert.equal(m.viewport.followLive, true);
+});
+
+test('resize keeps the right edge; price axis never shrinks (no layout jump)', () => {
+  const { m } = make();
+  m.setHistory(hist(300));
+  const w0 = m.layout.priceAxis.w;
+  const right = m.viewport.time.rightSlot;
+  m.setSize(500, 300);
+  assert.equal(m.viewport.time.rightSlot, right);
+  m.pushTick({ time: T0 + 300 * 60, price: 99_999.99 });
+  const w1 = m.layout.priceAxis.w;
+  assert.ok(w1 >= w0);
+  m.pushTick({ time: T0 + 300 * 60 + 1, price: 100 });
+  assert.equal(m.layout.priceAxis.w, w1);
+});
+
+test('events: gap, correction, error, crosshair', () => {
+  const { m, events } = make();
+  m.setHistory(hist(100));
+  m.pushBar({ time: T0 + 103 * 60, open: 1, high: 2, low: 0.5, close: 1.5 });
+  m.pushBar({ time: T0 + 101 * 60, open: 1, high: 2, low: 0.5, close: 1.5 });
+  m.pushBar({ time: T0 + 102 * 60, open: 1, high: 0, low: 0.5, close: 1.5 });
+  m.scene();
+  m.setPointer({ x: 400, y: 100 });
+  m.setPointer(null);
+  const types = events.map((e) => e.type);
+  assert.ok(types.includes('gap'));
+  assert.ok(types.includes('correction'));
+  assert.ok(types.includes('error'));
+  const ch = events.filter((e) => e.type === 'crosshair');
+  assert.ok(ch.length === 2 && ch[0].data && ch[1].data === null);
+});
+
+test('hovering a corrected bar explains what changed', () => {
+  const { m } = make();
+  m.setHistory(hist(100));
+  m.pushBar({ ...hist(100)[90], close: hist(100)[90].close + 0.25 });
+  assert.match(m.provenanceOf(90) ?? '', /^Corrected · replaced by provider · close/);
+});
+
+test('integrity lane draws gaps and corrected bars; no lane when disabled', () => {
+  const { m } = make();
+  const h = hist(200).filter((_, i) => i < 180 || i > 185);
+  m.setHistory(h);
+  m.pushBar({ ...h[170], close: h[170].close + 0.1 });
+  const sc = m.scene();
+  assert.ok(countRects(sc.base, 'laneGap') >= 1);
+  assert.equal(countRects(sc.base, 'laneCorrected'), 1);
+  assert.ok(countRects(sc.base, 'gapFill') >= 1, 'gap shaded in the plot');
+  m.setFeatures({ integrityLane: false });
+  assert.equal(countRects(m.scene().base, 'laneGap'), 0);
+});
+
+test('scene is plain data (serialisable): what a non-browser painter receives', () => {
+  const { m } = make();
+  m.setHistory(hist(100));
+  const sc = m.scene();
+  const round = JSON.parse(JSON.stringify(sc));
+  assert.equal(round.base.length, sc.base.length);
+});

@@ -54,7 +54,37 @@ Lightweight Charts and Highcharts use an ordinal (bar-index) axis so non-trading
 Canvas 2D, not SVG (node-per-candle cost, see Highcharts numbers) and not WebGL (2-4k visible candles max; Canvas 2D handles that in well under a frame, and WebGL adds context-loss handling and a shader layer a Flutter port can't reuse).
 
 ## 5. Data update rules
-(filled in with Phase 2; each has a unit test)
 
-## 6. Things we tried that didn't work
+All in `packages/core/store.ts`, each with a test in `packages/core/test/store.test.ts`. Bars are keyed by bucket start (UTC seconds) floored to the base timeframe; arrays stay sorted; lookups are binary search.
+
+| Input | Rule | Why |
+|---|---|---|
+| Bar, same bucket, same values | No-op (counted as duplicate) | Makes reconnect replays safe: re-sending what we have changes nothing. |
+| Bar, same bucket, new values, **newest** bar | Replace (live update) | Providers stream the forming bar repeatedly. Not a correction. |
+| Bar, same bucket, new values, **older** bar | Replace, flag `corrected`, emit `correction` with before/after | Silent history rewrites are exactly what users complain about (see research). |
+| Bar behind the newest, bucket missing | Insert in place; `late-bar` correction, or `backfill` flag if it came from the feed's backfill | Order of arrival is not order of time. |
+| Bar after the newest with skipped buckets | Append, emit `gap` | Never invent candles. The gap is drawn (shaded slot + lane). |
+| Bar before the first, under the cap | Prepend (history extension) | Lazy-loading older history uses the same call. |
+| Invalid bar (non-finite, high < max(open, close, low), low > min(open, close)) | Reject, emit `error` | A bad bar must not corrupt autoscale or aggregation. |
+| Tick, newest bucket | high/low/volume merge; close = price if newer than the last tick in that bucket | Standard. |
+| Tick, older bucket (late) | high/low/volume merge. Close moves only if the tick is newer than that bucket's last tick; open moves only if older than its first tick. If the bar arrived whole (history/backfill), its provider close is kept. Changes → `corrected` + `late-tick` correction | A late tick cannot know it was the last trade of a bar that already closed. |
+| Tick, same receive time + price as one already in that bucket | No-op | Dedupe, so volume is not double counted. Window = the retained tick buckets (240 base buckets by default); outside it a duplicate can only re-apply an idempotent high/low. |
+| Tick older than the first retained bar | Reject | We can't place it honestly. |
+| Tick in a missing bucket behind the newest | Creates that bar, flagged `corrected` (`gap-filled`) | It is real data; the lane shows it arrived late. |
+| History over the cap (default 50k base bars) | Grow 10% past the cap, then drop the oldest back to the cap (amortised) | Bounded memory without trimming on every bar. |
+
+**Ordering inside a bucket.** Twelve Data's WebSocket timestamps are whole seconds (and some providers floor to the minute), so two ticks can share a timestamp. The relay stamps `receivedAt` (ms) and the store orders by `receivedAt` when present, else by `time`. Trade-off: network jitter could reorder two ticks a few ms apart; at ~1 event/s that is far below the event spacing.
+
+**Higher timeframes** (5m/15m/1h) are never stored: they are derived from the base series and rebuilt incrementally from the earliest changed bucket (one bucket for a live tick, plus the one before so its `partial` flag stays right). EMA recomputes only from the first changed index. Tested against full recomputes in `test/derive.test.ts`.
+
+## 6. Smaller calls
+
+- **Columnar arrays** (`time[]`, `open[]`, …) instead of an array of bar objects: hot loops touch one field across many bars, no per-bar allocation, and they map 1:1 to `Float64List` in Dart.
+- **Scene draw ops are batched by style** (`rects` with packed `x,y,w,h` arrays) so the painter sets `fillStyle` a handful of times per frame, not once per candle. A frame allocates a few arrays; frames only happen when something changed.
+- **Price-axis width only grows** while a chart lives (reset on `setHistory`). A price gaining a digit would otherwise shift the whole plot: the "layout jump" the task names.
+- **Magnet crosshair to close** by default: a free crosshair reads a price nobody traded.
+- **Zoom anchor:** around the pointer, except while following live, where it anchors on the newest bar so live zooming doesn't scroll you away from now.
+- **Core compiles with `lib: ES2022` only** (`packages/core/tsconfig.json`): any DOM reference is a compile error, not a code-review promise.
+
+## 7. Things we tried that didn't work
 (filled in as they happen)
