@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" font-family="&quot;DM Mono&quot;, ui-monospace, &quot;SF Mono&quot;, Menlo, Consolas, monospace" font-size="12">
+<rect width="960" height="480" fill="#111318"/>
+<g id="base">
+<path d="M0 0h960v480h-960z" fill="#111318"/>
+<path d="M100.5 0L100.5 444M220.5 0L220.5 444M340.5 0L340.5 444M460.5 0L460.5 444M580.5 0L580.5 444M700.5 0L700.5 444M820.5 0L820.5 444" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+<path d="M0 386.5L868 386.5M0 319.5L868 319.5M0 251.5L868 251.5M0 183.5L868 183.5M0 115.5L868 115.5M0 48.5L868 48.5" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+<clipPath id="c0"><rect x="0" y="0" width="868" height="444"/></clipPath>
+<g clip-path="url(#c0)">
+<path d="M96 0h8v444h-8zM120 0h16v444h-16z" fill="rgba(240,82,94,0.06)"/>
+<path d="M-11.5 165L-11.5 176M260.5 403L260.5 413M268.5 398L268.5 411M276.5 391L276.5 408M284.5 381L284.5 402M292.5 370L292.5 392M300.5 360L300.5 381M308.5 345L308.5 369M316.5 330L316.5 354M324.5 314L324.5 340M332.5 298L332.5 325M340.5 287L340.5 309M348.5 272L348.5 295M356.5 260L356.5 283M364.5 248L364.5 269M372.5 238L372.5 259M380.5 232L380.5 250M388.5 225L388.5 240M396.5 218L396.5 234M404.5 213L404.5 229M412.5 208L412.5 223M420.5 207L420.5 219M428.5 203L428.5 216M436.5 198L436.5 211M444.5 194L444.5 209M452.5 189L452.5 206M460.5 188L460.5 200M468.5 183L468.5 197M476.5 178L476.5 193M484.5 173L484.5 187M492.5 168L492.5 184M500.5 0L500.5 180M508.5 165L508.5 176M516.5 164L516.5 175M684.5 388L684.5 399M692.5 385L692.5 399M700.5 383L700.5 396M708.5 377L708.5 392M716.5 369L716.5 387M724.5 361L724.5 379M732.5 351L732.5 371M740.5 346L740.5 364M748.5 337L748.5 354M756.5 328L756.5 346M764.5 320L764.5 339M772.5 312L772.5 330M780.5 308L780.5 323M788.5 301L788.5 318M796.5 295L796.5 310M804.5 288L804.5 305M812.5 282L812.5 300M820.5 280L820.5 294" fill="none" stroke="#1FC07F" stroke-width="1"/>
+<path d="M-3.5 164L-3.5 175M4.5 163L4.5 175M12.5 164L12.5 179M20.5 170L20.5 183M28.5 173L28.5 186M36.5 176L36.5 191M44.5 180L44.5 196M52.5 184L52.5 199M60.5 191L60.5 204M68.5 194L68.5 208M76.5 197L76.5 210M84.5 200L84.5 215M92.5 203L92.5 219M108.5 213L108.5 227M116.5 217L116.5 233M140.5 238L140.5 256M148.5 246L148.5 266M156.5 256L156.5 278M164.5 267L164.5 292M172.5 280L172.5 305M180.5 297L180.5 320M188.5 311L188.5 336M196.5 325L196.5 350M204.5 339L204.5 364M212.5 353L212.5 378M220.5 369L220.5 389M228.5 380L228.5 399M236.5 389L236.5 407M244.5 395L244.5 410M252.5 399L252.5 413M524.5 163L524.5 176M532.5 164L532.5 178M540.5 169L540.5 183M548.5 174L548.5 192M556.5 181L556.5 200M564.5 190L564.5 213M572.5 201L572.5 227M580.5 218L580.5 242M588.5 233L588.5 259M596.5 249L596.5 278M604.5 266L604.5 295M612.5 284L612.5 313M620.5 304L620.5 331M628.5 321L628.5 346M636.5 336L636.5 361M644.5 350L644.5 374M652.5 362L652.5 383M660.5 375L660.5 391M668.5 382L668.5 397M676.5 386L676.5 398" fill="none" stroke="#F0525E" stroke-width="1"/>
+<path d="M-14 169h5v2h-5zM258 407h5v1h-5zM266 403h5v4h-5zM274 397h5v6h-5zM282 388h5v9h-5zM290 377h5v11h-5zM298 364h5v13h-5zM306 350h5v14h-5zM314 335h5v15h-5zM322 320h5v15h-5zM330 305h5v15h-5zM338 288h5v17h-5zM346 277h5v14h-5zM354 265h5v12h-5zM362 254h5v11h-5zM370 244h5v10h-5zM378 236h5v8h-5zM386 229h5v7h-5zM394 224h5v5h-5zM402 219h5v5h-5zM410 215h5v4h-5zM418 211h5v4h-5zM426 207h5v4h-5zM434 204h5v3h-5zM442 200h5v4h-5zM450 196h5v4h-5zM458 192h5v4h-5zM466 188h5v4h-5zM474 183h5v5h-5zM482 179h5v4h-5zM490 175h5v4h-5zM498 172h5v3h-5zM506 170h5v2h-5zM514 169h5v1h-5zM682 394h5v1h-5zM690 392h5v2h-5zM698 387h5v5h-5zM706 382h5v5h-5zM714 375h5v7h-5zM722 367h5v8h-5zM730 358h5v9h-5zM738 350h5v8h-5zM746 341h5v9h-5zM754 333h5v8h-5zM762 326h5v7h-5zM770 319h5v7h-5zM778 312h5v7h-5zM786 306h5v6h-5zM794 300h5v6h-5zM802 294h5v6h-5zM810 288h5v6h-5zM818 287h5v1h-5z" fill="#1FC07F"/>
+<path d="M-6 169h5v1h-5zM2 169h5v2h-5zM10 171h5v3h-5zM18 174h5v4h-5zM26 178h5v4h-5zM34 182h5v4h-5zM42 186h5v5h-5zM50 191h5v4h-5zM58 195h5v4h-5zM66 199h5v4h-5zM74 203h5v3h-5zM82 206h5v4h-5zM90 210h5v4h-5zM106 218h5v4h-5zM114 222h5v6h-5zM138 242h5v9h-5zM146 251h5v11h-5zM154 262h5v12h-5zM162 274h5v13h-5zM170 287h5v14h-5zM178 301h5v15h-5zM186 316h5v15h-5zM194 331h5v14h-5zM202 345h5v15h-5zM210 360h5v13h-5zM218 373h5v12h-5zM226 385h5v9h-5zM234 394h5v7h-5zM242 401h5v5h-5zM250 406h5v2h-5zM522 169h5v1h-5zM530 170h5v3h-5zM538 173h5v6h-5zM546 179h5v7h-5zM554 186h5v10h-5zM562 196h5v12h-5zM570 208h5v14h-5zM578 222h5v16h-5zM586 238h5v17h-5zM594 255h5v17h-5zM602 272h5v18h-5zM610 290h5v18h-5zM618 308h5v18h-5zM626 326h5v16h-5zM634 342h5v14h-5zM642 356h5v13h-5zM650 369h5v10h-5zM658 379h5v7h-5zM666 386h5v5h-5zM674 391h5v3h-5z" fill="#F0525E"/>
+<path d="M497 7L500.5 3M500.5 3L504 7" fill="none" stroke="#EDEEF0" stroke-width="1.5"/>
+<path d="M816.64 288.36L816.74 283.62L816.84 280.23L816.94 286.33L817.04 294.46L817.14 291.07L817.24 287" fill="none" stroke="rgba(237,238,240,0.85)" stroke-width="1" stroke-linejoin="round" stroke-opacity="0.9"/>
+<path d="M-12 246.7L-4 239.35L4 232.85L12 227.24L20 222.51L28 218.63L36 215.54L44 213.17L52 211.44L60 210.25L68 209.54L76 209.24L84 209.3L92 209.7M108 210.89L116 212.48M140 216.15L148 220.48L156 225.53L164 231.35L172 237.96L180 245.35L188 253.46L196 262.23L204 271.51L212 281.17L220 291.02L228 300.84L236 310.42L244 319.54L252 327.96L260 335.48L268 341.92L276 347.12L284 350.97L292 353.41L300 354.39L308 353.95L316 352.14L324 349.07L332 344.87L340 339.45L348 333.52L356 326.99L364 320.04L372 312.84L380 305.55L388 298.29L396 291.18L404 284.29L412 277.66L420 271.3L428 265.22L436 259.37L444 253.73L452 248.25L460 242.88L468 237.61L476 232.41L484 227.31L492 222.32L500 217.51L508 212.97L516 208.8L524 205.14L532 202.13L540 199.9L548 198.6L556 198.35L564 199.27L572 201.43L580 204.88L588 209.61L596 215.58L604 222.71L612 230.88L620 239.91L628 249.62L636 259.78L644 270.16L652 280.51L660 290.6L668 300.21L676 309.13L684 317.21L692 324.3L700 330.31L708 335.2L716 338.94L724 341.58L732 343.17L740 343.79L748 343.55L756 342.57L764 340.96L772 338.83L780 336.28L788 333.4L796 330.23L804 326.81L812 323.15L820 319.71" fill="none" stroke="#5B8CFF" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M0 287.5L868 287.5" fill="none" stroke="#1FC07F" stroke-width="1" stroke-dasharray="2 3" stroke-opacity="0.8"/>
+</g>
+<path d="M-16 447h111v6h-111zM136 447h199v6h-199zM344 447h479v6h-479z" fill="rgba(255,255,255,0.16)"/>
+<path d="M96 447h7v6h-7zM120 447h15v6h-15z" fill="#F0525E"/>
+<path d="M104 447h15v6h-15z" fill="#5B8CFF"/>
+<path d="M336 447h7v6h-7z" fill="#F5A524"/>
+<text x="876" y="450" fill="#7D838E" text-anchor="start" dominant-baseline="central" font-size="9" font-weight="500">DATA</text>
+<path d="M868.5 0L868.5 480M0 444.5L960 444.5" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+<text x="876" y="386.42" fill="#7D838E" text-anchor="start" dominant-baseline="central">48,000</text>
+<text x="876" y="318.67" fill="#7D838E" text-anchor="start" dominant-baseline="central">48,100</text>
+<text x="876" y="250.93" fill="#7D838E" text-anchor="start" dominant-baseline="central">48,200</text>
+<text x="876" y="183.18" fill="#7D838E" text-anchor="start" dominant-baseline="central">48,300</text>
+<text x="876" y="115.43" fill="#7D838E" text-anchor="start" dominant-baseline="central">48,400</text>
+<text x="876" y="47.69" fill="#7D838E" text-anchor="start" dominant-baseline="central">48,500</text>
+<text x="100" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">02:30</text>
+<text x="220" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">02:45</text>
+<text x="340" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">03:00</text>
+<text x="460" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">03:15</text>
+<text x="580" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">03:30</text>
+<text x="700" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">03:45</text>
+<text x="820" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">04:00</text>
+<text x="914" y="468" fill="#7D838E" text-anchor="middle" dominant-baseline="central">UTC</text>
+<rect x="868" y="277" width="92" height="20" fill="#1FC07F"/>
+<text x="876" y="287.5" fill="#0A0B0D" text-anchor="start" dominant-baseline="central">48,146.74</text>
+<rect x="868" y="0" width="92" height="18" fill="#171A21"/>
+<text x="876" y="9.5" fill="#9BA1AB" text-anchor="start" dominant-baseline="central">↑49,222.75</text>
+</g>
+<g id="overlay">
+<path d="M4 6h420.4v62h-420.4z" fill="#111318" fill-opacity="0.82"/>
+<text x="10" y="19" fill="#7D838E" text-anchor="start" dominant-baseline="central">O</text>
+<text x="24.4" y="19" fill="#EDEEF0" text-anchor="start" dominant-baseline="central">48,144.74</text>
+<text x="96.4" y="19" fill="#7D838E" text-anchor="start" dominant-baseline="central">H</text>
+<text x="110.8" y="19" fill="#EDEEF0" text-anchor="start" dominant-baseline="central">48,156.74</text>
+<text x="182.8" y="19" fill="#7D838E" text-anchor="start" dominant-baseline="central">L</text>
+<text x="197.2" y="19" fill="#EDEEF0" text-anchor="start" dominant-baseline="central">48,135.74</text>
+<text x="269.2" y="19" fill="#7D838E" text-anchor="start" dominant-baseline="central">C</text>
+<text x="283.6" y="19" fill="#EDEEF0" text-anchor="start" dominant-baseline="central">48,146.74</text>
+<text x="355.6" y="19" fill="#1FC07F" text-anchor="start" dominant-baseline="central">▲ +0.00%</text>
+<text x="10" y="37" fill="#7D838E" text-anchor="start" dominant-baseline="central">EMA 20</text>
+<text x="60.4" y="37" fill="#5B8CFF" text-anchor="start" dominant-baseline="central">48,098.47</text>
+<text x="10" y="55" fill="#7D838E" text-anchor="start" dominant-baseline="central">Path</text>
+<text x="46" y="55" fill="#9BA1AB" text-anchor="start" dominant-baseline="central">7 ticks · high came first, then low</text>
+</g>
+</svg>

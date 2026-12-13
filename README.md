@@ -79,6 +79,12 @@ The optional feed adapter (`tape-chart/feed`) handles the WebSocket side for our
 
 ## Architecture
 
+**The same core drives Canvas in the browser and SVG in Node; a Flutter painter would be the third.** The core turns data into a `Scene`, a plain list of draw commands. `render-canvas` paints it in the browser. `render-svg` turns the identical scene into an SVG string in plain Node, with no DOM. The image below was produced by `npm run render:svg`; no browser was involved:
+
+![Chart rendered to SVG in Node by render-svg](docs/snapshot.svg)
+
+Golden tests (`packages/render-svg/test`) pin a fixed dataset to byte-identical SVG. A change to the scale math, the lane or the axis labels shows up as a reviewable diff.
+
 ```
             ┌──────────────── packages/core (no DOM, no timers, ES2022 lib only) ─────────────────┐
  ticks ──▶  │ store.ts      bars per bucket, update rules, seq dedupe/loss, provenance flags        │
@@ -88,7 +94,9 @@ The optional feed adapter (`tape-chart/feed`) handles the WebSocket side for our
             │ scene.ts      visible range only ──▶ Scene { base: DrawOp[], overlay: DrawOp[] }       │
             └───────────────────────────────────────────────┬────────────────────────────────────────┘
                                                             │ plain data: rects, segments, polyline, text, labels
-            ┌──────── packages/render-canvas (the only DOM code) ──────────┐
+            ┌──────── packages/render-canvas (the only DOM code) ──────────┐   packages/render-svg:
+                                                                             same Scene → SVG string,
+                                                                             plain Node, golden-tested
             │ painter.ts  DrawOp[] → Canvas 2D (DPR aware, batched by style)│   a Flutter port rewrites
             │ surface.ts  base + overlay canvases   scheduler.ts  one rAF,  │   these files with
             │ input.ts    pointer/touch/pinch/wheel/keys → core actions     │   CustomPainter + gestures
@@ -123,7 +131,8 @@ Bars are keyed by bucket start (UTC seconds). The full table, with the reason fo
 
 ```bash
 npm install
-npm test            # 60 tests in plain Node: core rules, scales, derive, scene, destroy() cleanup, feed
+npm test            # plain Node: core rules, scales, derive, scene, destroy() cleanup, feed, SVG goldens
+npm run render:svg  # the fixture chart → docs/snapshot.svg, no browser
 npm run typecheck
 npm run build:lib   # dist/ ESM + .d.ts (tsc) and dist/tape.iife.js (esbuild, 47 KB / 16 KB gzip)
 npm run dev         # demo at http://localhost:5173 (uses the deployed relay)

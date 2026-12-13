@@ -24,7 +24,8 @@
     "dist"
   ],
   "scripts": {
-    "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts packages/feed/test/*.test.ts",
+    "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts packages/feed/test/*.test.ts packages/render-svg/test/*.test.ts",
+    "render:svg": "node scripts/render-svg.ts",
     "soak": "node --expose-gc scripts/soak.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:lib": "tsc -p tsconfig.build.json && esbuild packages/chart/iife.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tape.iife.js",
