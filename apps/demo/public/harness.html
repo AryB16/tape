@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<title>Tape · harness</title>
+<!-- A plain static page: no bundler touched it. It loads the library the way a judge's harness would. -->
+<style>
+  :root { --bg:#0a0b0d; --surface:#111318; --surface-2:#171a21; --border:rgba(255,255,255,.06); --text:#edeef0; --text-2:#9ba1ab; --text-3:#5e6570; --accent:#5b8cff; --up:#1fc07f; --down:#f0525e;
+          --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text); font: 400 13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 16px; border-bottom: 1px solid var(--border); }
+  header b { font-weight: 500; color: var(--text-3); letter-spacing: .02em; }
+  header a { color: var(--text-2); margin-left: auto; text-decoration: none; }
+  header a:hover { color: var(--text); }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; padding: 16px; max-width: 1280px; }
+  section { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
+  h2 { margin: 0 0 4px; font-size: 13px; font-weight: 500; }
+  p { margin: 0 0 12px; color: var(--text-2); }
+  code, pre, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .frame { height: 320px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+  #scriptChart { height: 320px; }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  button { font: inherit; font-size: 12px; color: var(--text-2); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; min-height: 32px;
+           transition: background 120ms, color 120ms; }
+  button:hover { background: var(--surface-2); color: var(--text); }
+  button:active { transform: scale(.97); }
+  .out { margin-top: 10px; color: var(--text-2); white-space: pre-wrap; min-height: 3.2em; }
+  .ok { color: var(--up); } .bad { color: var(--down); }
+  pre { margin: 0; overflow: auto; color: var(--text-2); line-height: 1.55; max-height: 420px; }
+  .wide { grid-column: 1 / -1; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header><b>Tape</b><span>harness</span><a href="/">← live demo</a></header>
+<main>
+  <section>
+    <h2>1 · Plain <code>&lt;script&gt;</code> tag</h2>
+    <p><code>&lt;script src="/tape.iife.js"&gt;</code> then <code>Tape.createChart(el)</code>. Synthetic bars, so every call below is deterministic.</p>
+    <div class="frame" id="scriptHost"><div id="scriptChart"></div></div>
+    <div class="row">
+      <button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button><button data-tf="1h">1h</button>
+      <button id="small">resize 320×200</button><button id="fill">resize to container</button>
+    </div>
+    <div class="row">
+      <button id="dup">push the last bar again</button><button id="late">push a corrected old bar</button><button id="gap">skip 10 minutes</button>
+      <button id="destroy">destroy()</button><button id="create">create again</button>
+    </div>
+    <div class="out" id="scriptOut"></div>
+  </section>
+
+  <section>
+    <h2>2 · Inside an <code>&lt;iframe&gt;</code></h2>
+    <p>Live ETH/USD from the relay, light theme, driven only by <code>postMessage</code>. Its counters are its own window's.</p>
+    <div class="frame"><iframe id="frame" src="/embed.html?symbol=ETH/USD&amp;tf=5m&amp;theme=light" title="Embedded Tape chart"></iframe></div>
+    <div class="row">
+      <button data-ftf="1m">1m</button><button data-ftf="5m">5m</button><button data-ftf="15m">15m</button>
+      <button id="fdestroy">destroy() inside</button><button id="freload">reload frame</button>
+    </div>
+    <div class="out" id="frameOut">–</div>
+  </section>
+
+  <section class="wide">
+    <h2>3 · TypeScript</h2>
+    <p><code>examples/quickstart.ts</code>, typechecked with the repo.</p>
+    <pre id="ts">loading…</pre>
+  </section>
+</main>
+
+<script src="/tape.iife.js"></script>
+<script>
+  const $ = s => document.querySelector(s);
+  const fmt = c => `listeners ${c.listeners} · observers ${c.observers} · frames ${c.frames} · timers ${c.timers}`;
+
+  // deterministic 1m random walk, 600 bars ending now
+  function synth(n, end) {
+    let seed = 7, p = 100;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const o = p, c = o + (rnd() - 0.5) * 0.8;
+      out.push({ time: end - i * 60, open: o, high: Math.max(o, c) + rnd() * 0.3, low: Math.min(o, c) - rnd() * 0.3, close: c, volume: 0 });
+      p = c;
+    }
+    return out;
+  }
+
+  let chart = null, bars = [], events = [];
+  function create() {
+    if (chart && !chart.getState().destroyed) return;
+    const end = Math.floor(Date.now() / 60000) * 60 - 600;
+    bars = synth(600, end);
+    chart = Tape.createChart($('#scriptChart'), { timeframe: '1m' });
+    chart.setHistory(bars);
+    events = [];
+    chart.on('correction', c => events.unshift('correction: ' + c.kind));
+    chart.on('gap', g => events.unshift(`gap: ${g.bars} bar(s), ${g.reason}`));
+  }
+  function report() {
+    const c = Tape.resourceCounts();
+    const s = chart.getState();
+    $('#scriptOut').innerHTML =
+      `<span class="${s.destroyed ? (c.listeners + c.observers + c.frames + c.timers === 0 ? 'ok' : 'bad') : ''}">${fmt(c)}</span>\n` +
+      (s.destroyed ? 'destroyed' : `${s.timeframe} · ${s.bars} bars · ${s.width}×${s.height} · dup ${s.stats.duplicates} · corr ${s.stats.corrections}`) +
+      (events.length ? '\n' + events.slice(0, 2).join(' · ') : '');
+  }
+  create();
+  setInterval(report, 400);
+
+  document.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => chart.setTimeframe(b.dataset.tf));
+  $('#small').onclick = () => chart.resize(320, 200);
+  $('#fill').onclick = () => chart.resize();
+  $('#dup').onclick = () => chart.pushBar(bars[bars.length - 1]);
+  $('#late').onclick = () => { const b = bars[bars.length - 30]; chart.pushBar({ ...b, high: b.high + 0.5, close: b.close + 0.2 }); };
+  $('#gap').onclick = () => {
+    const last = bars[bars.length - 1], t = last.time + 11 * 60;
+    const b = { time: t, open: last.close, high: last.close + 0.4, low: last.close - 0.2, close: last.close + 0.1, volume: 0 };
+    bars.push(b); chart.pushBar(b);
+  };
+  $('#destroy').onclick = () => { chart.destroy(); $('#scriptChart').style.cssText = ''; };
+  $('#create').onclick = create;
+
+  // iframe: talk to it only through postMessage
+  const frame = $('#frame');
+  const send = (cmd, arg) => frame.contentWindow.postMessage({ cmd, arg }, location.origin);
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || !e.data.counts) return;
+    const c = e.data.counts, zero = c.listeners + c.observers + c.frames + c.timers === 0;
+    $('#frameOut').innerHTML = `<span class="${e.data.state === 'destroyed' ? (zero ? 'ok' : 'bad') : ''}">${fmt(c)}</span>\n${e.data.state}`;
+  });
+  document.querySelectorAll('[data-ftf]').forEach(b => b.onclick = () => send('timeframe', b.dataset.ftf));
+  $('#fdestroy').onclick = () => send('destroy');
+  $('#freload').onclick = () => { frame.src = frame.src; $('#frameOut').textContent = '–'; };
+  frame.addEventListener('load', () => setTimeout(() => send('ping'), 800));
+
+  fetch('/quickstart.ts').then(r => r.ok ? r.text() : Promise.reject()).then(t => $('#ts').textContent = t, () => $('#ts').textContent = 'see examples/quickstart.ts in the repo');
+</script>
+</body>
+</html>

@@ -112,3 +112,4 @@ button, select { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+a.chip { text-decoration: none; display: inline-flex; align-items: center; }

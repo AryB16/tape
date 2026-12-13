@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tape · embedded</title>
+<!-- No bundler, no framework: one <script> file. This page is what the harness puts in an <iframe>. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d10; overflow: hidden; }
+  #chart { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="chart"></div>
+<script src="/tape.iife.js"></script>
+<script>
+  // ?symbol=ETH/USD&tf=5m&theme=light
+  const q = new URLSearchParams(location.search);
+  const symbol = q.get('symbol') || 'BTC/USD';
+  const RELAY = 'https://relay-production-5d11cb0a.up.railway.app';
+  const chart = Tape.createChart(document.getElementById('chart'), {
+    timeframe: q.get('tf') || '1m',
+    theme: q.get('theme') || 'dark',
+  });
+
+  let last = null;   // newest bar time we hold, for the backfill after a reconnect
+  async function load(from) {
+    const r = await fetch(`${RELAY}/history?symbol=${encodeURIComponent(symbol)}` + (from ? `&from=${from}` : ''));
+    const { bars } = await r.json();
+    if (from) bars.forEach(b => chart.pushBar(b, 'backfill'));   // upsert: replays are safe
+    else chart.setHistory(bars);
+    if (bars.length) last = bars[bars.length - 1].time;
+  }
+
+  let ws = null, retry = null;
+  function connect() {
+    ws = new WebSocket(RELAY.replace(/^http/, 'ws') + '/stream?symbols=' + encodeURIComponent(symbol));
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'tick' && m.symbol === symbol) chart.pushTick(m);   // { time, price, receivedAt, seq }
+    };
+    ws.onclose = () => { retry = setTimeout(() => load(last).then(connect, connect), 2000); };
+  }
+  load().then(connect);
+
+  // the parent page can drive this chart without touching its internals
+  addEventListener('message', e => {
+    if (e.origin !== location.origin) return;
+    const { cmd, arg } = e.data || {};
+    if (cmd === 'timeframe') chart.setTimeframe(arg);
+    if (cmd === 'destroy') { clearTimeout(retry); if (ws) { ws.onclose = null; ws.close(); } chart.destroy(); }
+    parent.postMessage({ state: chart.getState().destroyed ? 'destroyed' : 'live', counts: Tape.resourceCounts() }, location.origin);
+  });
+</script>
+</body>
+</html>

@@ -67,6 +67,8 @@ class TapeChart implements Chart {
   #destroyed = false;
   #fixed: { w?: number; h?: number } = {};
   #dispatching = false;
+  /** `options.height`, the size resize() returns to when called without one */
+  #height: number | undefined;
 
   constructor(container: HTMLElement, opts: ChartOptions) {
     if (!container || typeof (container as HTMLElement).appendChild !== 'function') {
@@ -84,6 +86,7 @@ class TapeChart implements Chart {
       },
       (e) => this.#dispatch(e),
     );
+    this.#height = opts.height;
     this.#surface = new Surface(container, opts.height);
     this.#surface.applyTheme(this.#theme);
     this.#sched = new Scheduler(this.#res, () => this.#frame());
@@ -147,8 +150,10 @@ class TapeChart implements Chart {
   resize(width?: number, height?: number): void {
     if (this.#destroyed) return;
     this.#fixed = { w: width, h: height };
-    if (height !== undefined) this.#surface.root.style.height = `${height}px`;
-    if (width !== undefined) this.#surface.root.style.width = `${width}px`;
+    // a fixed size pins the root; resize() without it hands sizing back to the container
+    const st = this.#surface.root.style;
+    st.width = width !== undefined ? `${width}px` : '100%';
+    st.height = height !== undefined ? `${height}px` : this.#height !== undefined ? `${this.#height}px` : '100%';
     const m = this.#surface.measure();
     if (m.height === 0 && height === undefined) {
       this.#surface.root.style.height = '400px';

@@ -16,8 +16,9 @@
     "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts packages/feed/test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:lib": "tsc -p tsconfig.build.json && esbuild packages/chart/iife.ts --bundle --format=iife --minify --target=es2020 --outfile=dist/tape.iife.js",
-    "dev": "vite apps/demo",
-    "build:demo": "npm run build:lib && vite build apps/demo && cp dist/tape.iife.js apps/demo/dist/tape.iife.js",
+    "dev": "npm run build:lib && npm run sync:demo && vite apps/demo",
+    "sync:demo": "cp dist/tape.iife.js examples/quickstart.ts apps/demo/public/",
+    "build:demo": "npm run build:lib && npm run sync:demo && vite build apps/demo",
     "build": "npm run build:lib"
   },
   "devDependencies": {
