@@ -84,6 +84,7 @@ export class Surface {
       flexDirection: 'column',
       gap: '2px',
       fontVariantNumeric: 'tabular-nums',
+      fontWeight: '500',
       backdropFilter: 'blur(6px)',
     } as Partial<CSSStyleDeclaration>);
     root.appendChild(this.hud);
@@ -256,7 +257,7 @@ export class Surface {
     paint(ctx, ops, theme);
   }
 
-  /** Width of one digit in the axis font; the core lays out text with it (mono font). */
+  /** Width of one digit in the axis font; the core lays out text with it (the painter draws digits at this advance). */
   measureChar(theme: Theme): number {
     const ctx = this.#bctx;
     ctx.font = fontFor(theme, 'axis');

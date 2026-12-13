@@ -1,10 +1,8 @@
-// Self-hosted fonts (bundled by Vite): Manrope with tabular-nums for the page chrome;
-// DM Mono for text drawn on the canvas, where tabular figures can't be switched on.
+// Self-hosted fonts (bundled by Vite): Manrope everywhere, with tabular figures (CSS on the page,
+// equal digit advances in the canvas painter).
 import '@fontsource/manrope/400.css';
 import '@fontsource/manrope/500.css';
 import '@fontsource/manrope/600.css';
-import '@fontsource/dm-mono/400.css';
-import '@fontsource/dm-mono/500.css';
 import { createChart, resourceCounts } from '../../../packages/chart/index.ts';
 import type { Bar, Chart, ChartState, Timeframe } from '../../../packages/chart/index.ts';
 import { createFeed } from '../../../packages/feed/index.ts';

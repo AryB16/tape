@@ -58,7 +58,7 @@ Tokens live as CSS variables in `:root` of `apps/demo/src/style.css`; the canvas
 
 **Geometry:** 4/8px grid · no radius on the layout · 6px on the delta pill · 8px on rows · 16px on the floating panel · hairlines are exactly 1px.
 
-**Type:** Self-hosted `Manrope` with `font-variant-numeric: tabular-nums` for the page chrome and every number in it (hero price, deltas, tabs, telemetry bar, events, the chart's top-left readout). Text drawn *on the canvas* (axes, price and time labels, crosshair labels) is `DM Mono` with a monospace-only fallback stack, because canvas text cannot switch on tabular figures: Manrope's default digits are proportional ("1111" is 19.5 px, "0000" is 30 px at 12 px), so only a monospaced face keeps the live price label from jittering. Hero price 32px Manrope 600, tracking −0.025em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Telemetry bar 11px `tabular-nums`.
+**Type:** Self-hosted `Manrope` with `font-variant-numeric: tabular-nums` for the page chrome and every number in it (hero price, deltas, tabs, telemetry bar, events, the chart's top-left readout). Text drawn *on the canvas* (axes, price and time labels, crosshair labels) is Manrope 500 too (tags 600). The canvas painter gives every digit the advance of "0", because a canvas can't switch on tabular figures itself and Manrope's default digits are proportional. Live labels don't jitter on any host page. Hero price 32px Manrope 600, tracking −0.025em, `--text-hi`. Micro-labels (ORDER / LOSS / VALUES / EVENTS) 10px uppercase, 0.08em tracking, `--text-3`. Telemetry bar 11px `tabular-nums`.
 
 ## 4. Materials
 
