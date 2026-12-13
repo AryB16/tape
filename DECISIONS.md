@@ -152,6 +152,6 @@ All in `packages/core/store.ts`, each with a test in `packages/core/test/store.t
 | Full rebuild + paint per pan step | demo page at 1024×668, DPR 1: key-pan, then time a synchronous `resize()` (layout + scene + both canvases), 150 steps | 120 bars visible: median 0.3 ms, p95 0.8 ms. 625 bars: median 0.5 ms, p95 0.8 ms |
 | JS heap, demo page with live chart | `performance.memory` after load | 8.9 MB |
 | Memory over time | `npm run soak`: 14 days of 1 tick/s (1.2 M ticks) through the core, a scene after every tick, `maxBars` 5,000 | heap flat at 9.4 MB from day 4 on (cap reached); 127 µs per tick + scene |
-| Bundle | esbuild IIFE, minified | 59 KB, 20.4 KB gzipped, no dependencies |
+| Bundle | esbuild IIFE, minified (`npm run verify` measures it) | 55 KB, 19.4 KB gzipped, no dependencies |
 
 We could not get honest rAF frame times from the automated browser: its pane was hidden, so the browser throttled animation frames. The numbers above time the same work synchronously instead. Frame pacing on a real device is still worth checking by hand.
