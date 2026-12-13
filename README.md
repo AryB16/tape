@@ -2,7 +2,7 @@
 
 A lean candlestick chart library written from scratch: TypeScript and Canvas 2D, no chart library, no framework, no runtime dependencies. The core has no DOM. It holds the data, applies the update rules, does the scale math and builds a plain-data `Scene`. A small canvas layer paints that scene. The core runs and is tested in plain Node, and a Flutter port would reuse it and rewrite only the painter and input.
 
-- **Live demo:** https://tape-web-topaz.vercel.app (BTC/USD and ETH/USD from Twelve Data, keyboard-driven fault injection, runtime counters that drop to 0 after destroy())
+- **Live demo:** https://tape-web-topaz.vercel.app (BTC/USD and ETH/USD from Twelve Data, live fault injection, runtime counters that drop to 0 after destroy())
 - **Harness:** https://tape-web-topaz.vercel.app/harness.html (the same library via a plain `<script>` tag, inside an `<iframe>`, and as four independent live instances on one page)
 - **Relay:** https://relay-production-5d11cb0a.up.railway.app/health
 - **Decisions, research, what didn't work:** [DECISIONS.md](DECISIONS.md)

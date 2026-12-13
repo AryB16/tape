@@ -12,3 +12,5 @@ apps/demo/public/quickstart.ts
 .playwright-mcp/
 screenshots/
 .agent/
+ai-transcripts/
+ai-transcripts.zip

@@ -39,7 +39,7 @@
               <button class="ov" type="button" data-feature="ema" aria-pressed="true" data-tip="20-bar exponential moving average overlay"><i aria-hidden="true"></i><span>EMA 20</span></button>
             </div>
             <span class="divider" aria-hidden="true"></span>
-            <button class="tbtn" id="faultsBtn" aria-expanded="false" aria-controls="faults" aria-keyshortcuts="F">Faults</button>
+            <button class="tbtn" id="faultsBtn" aria-expanded="false" aria-controls="faults">Faults</button>
             <a class="tbtn" id="harnessLink" href="/harness.html">Harness</a>
           </div>
         </div>
@@ -57,28 +57,27 @@
           <div class="fault-groups">
             <div class="fgroup" role="group" aria-labelledby="gOrder">
               <span class="micro" id="gOrder">ORDER</span>
-              <button class="frow" data-fault="dup" data-key="1" title="no mark: duplicates are ignored" aria-keyshortcuts="1"><span class="name">Duplicate ×5</span><i class="k-none" aria-hidden="true"></i><kbd>1</kbd></button>
-              <button class="frow" data-fault="reorder" data-key="2" title="marks bars Incomplete until the stragglers arrive" aria-keyshortcuts="2"><span class="name">Reorder ×4</span><i class="k-drop" aria-hidden="true"></i><kbd>2</kbd></button>
-              <button class="frow" data-fault="replay" data-key="3" title="marks bars Backfilled" aria-keyshortcuts="3"><span class="name">Replay 30</span><i class="k-back" aria-hidden="true"></i><kbd>3</kbd></button>
+              <button class="frow" type="button" data-fault="dup" data-tip="Sends the next 5 ticks twice · deduped with zero candle or volume change"><span class="name">Duplicate ×5</span><i class="k-none" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="reorder" data-tip="Holds 4 ticks and delivers newest first · ordered by receive timestamp"><span class="name">Reorder ×4</span><i class="k-drop" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="replay" data-tip="Replays the last 30 bars from REST · idempotent upsert leaves bars intact"><span class="name">Replay 30</span><i class="k-back" aria-hidden="true"></i></button>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gLoss">
               <span class="micro" id="gLoss">LOSS</span>
-              <button class="frow" data-fault="drop" data-key="4" title="marks bars Incomplete, then Gap or Backfilled" aria-keyshortcuts="4"><span class="name">Drop 75 s</span><i class="k-drop" aria-hidden="true"></i><kbd>4</kbd></button>
-              <button class="frow" data-fault="disconnect" data-key="5" title="marks bars Backfilled" aria-keyshortcuts="5"><span class="name">Disconnect</span><i class="k-back" aria-hidden="true"></i><kbd>5</kbd></button>
+              <button class="frow" type="button" data-fault="drop" data-tip="Drops every incoming tick for 75 s to create a missing 1-minute gap"><span class="name">Drop 75 s</span><i class="k-drop" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="disconnect" data-tip="Closes the live WebSocket to trigger auto-reconnect and REST backfill"><span class="name">Disconnect</span><i class="k-back" aria-hidden="true"></i></button>
             </div>
             <div class="fgroup" role="group" aria-labelledby="gValues">
               <span class="micro" id="gValues">VALUES</span>
-              <button class="frow" data-fault="late-tick" data-key="6" title="marks the bar Corrected" aria-keyshortcuts="6"><span class="name">Late tick</span><i class="k-corr" aria-hidden="true"></i><kbd>6</kbd></button>
-              <button class="frow" data-fault="late-bar" data-key="7" title="marks the bar Corrected" aria-keyshortcuts="7"><span class="name">Provider fix</span><i class="k-corr" aria-hidden="true"></i><kbd>7</kbd></button>
-              <button class="frow" data-fault="spike" data-key="8" title="no mark: a real print, clipped by robust scale" aria-keyshortcuts="8"><span class="name">Spike</span><i class="k-none" aria-hidden="true"></i><kbd>8</kbd></button>
+              <button class="frow" type="button" data-fault="late-tick" data-tip="Stamps the next tick 3 min ago (+0.25%) · merges range &amp; marks Corrected"><span class="name">Late tick</span><i class="k-corr" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="late-bar" data-tip="Pushes a revised bar 5 min back · replaces in place &amp; recomputes EMA"><span class="name">Provider fix</span><i class="k-corr" aria-hidden="true"></i></button>
+              <button class="frow" type="button" data-fault="spike" data-tip="Injects one +6% outlier print · clipped cleanly by Robust scale"><span class="name">Spike</span><i class="k-none" aria-hidden="true"></i></button>
             </div>
           </div>
           <div class="events">
             <span class="micro">Events</span>
             <ol class="log mono" id="log" aria-live="polite"></ol>
           </div>
-          <button class="frow quiet" id="destroyBtn"><span class="name">Destroy chart</span></button>
-          <p class="panel-foot">Keys <kbd>1</kbd>–<kbd>8</kbd> fire faults · <kbd>F</kbd> toggles this panel</p>
+          <button class="frow danger" type="button" id="destroyBtn"><span class="name">Destroy chart</span></button>
         </aside>
       </main>
 

@@ -340,26 +340,16 @@ const FAULTS: Record<string, (btn: HTMLButtonElement) => void> = {
 };
 
 function fire(b: HTMLButtonElement): void {
-  // press feedback: the row flashes (also when fired from the keyboard)
+  // press feedback: the row flashes
   if (!reduceMotionNow()) b.animate([{ backgroundColor: 'rgba(255,255,255,0.14)' }, { backgroundColor: 'rgba(255,255,255,0)' }], { duration: 360, easing: 'ease-out' });
   if (!chart) return log('error', 'Chart is destroyed · recreate it first');
   FAULTS[b.dataset.fault!]?.(b);
 }
 document.querySelectorAll<HTMLButtonElement>('[data-fault]').forEach((b) => b.addEventListener('click', () => fire(b)));
 
-// keys 1–8 fire faults, F toggles the panel, Esc closes it; never while typing or with modifiers
+// Esc closes the floating Faults panel when open
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-  const t = e.target;
-  if (t instanceof Element && t.closest('input, select, textarea, [contenteditable]')) return;
-  if (e.key >= '1' && e.key <= '8') {
-    const b = document.querySelector<HTMLButtonElement>(`[data-key="${e.key}"]`);
-    if (b) {
-      e.preventDefault();
-      fire(b);
-    }
-  } else if (e.key === 'f' || e.key === 'F') toggleFaults();
-  else if (e.key === 'Escape' && el.faults.classList.contains('open')) toggleFaults(false);
+  if (e.key === 'Escape' && el.faults.classList.contains('open')) toggleFaults(false);
 });
 
 /** run fn once n more messages (applied or deduped) have reached the chart */
