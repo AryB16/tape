@@ -32,6 +32,11 @@ export interface Tick {
   price: number;
   volume?: number;
   receivedAt?: number;
+  /**
+   * Per-symbol sequence number from the feed (our relay adds one). When present it is the
+   * dedupe key, and a jump means messages were dropped in transit.
+   */
+  seq?: number;
 }
 
 /** Where a bar's values came from. Drives the data-integrity lane. Bit flags. */
@@ -43,16 +48,26 @@ export const Provenance = {
   corrected: 2,
   /** derived bucket that is missing some base bars inside it */
   partial: 4,
+  /** the feed's sequence number jumped while this bar was forming: messages were lost */
+  dropped: 8,
 } as const;
 
 export type BarSource = 'live' | 'backfill';
 
-/** An interval with no data. [from, to) in UTC seconds, in base-timeframe buckets. */
+/**
+ * A hole in the data. [from, to) in UTC seconds, in base-timeframe buckets.
+ * - 'no-data': buckets with no bar at all.
+ * - 'dropped': the feed's sequence number jumped, so the bars in [from, to) exist but are
+ *   missing messages; they stay flagged until a backfill bar confirms or replaces them.
+ */
 export interface Gap {
   from: number;
   to: number;
-  /** number of missing base buckets */
+  /** number of base buckets affected */
   bars: number;
+  reason: 'no-data' | 'dropped';
+  /** for 'dropped': how many messages were skipped (null if the jump is too large to be a count, e.g. relay restart) */
+  missing?: number | null;
 }
 
 export type CorrectionKind =
@@ -76,6 +91,8 @@ export interface StoreStats {
   gapsOpened: number;
   rejected: number;
   trimmed: number;
+  /** sequence jumps seen (each one triggers a backfill in the feed) */
+  seqJumps: number;
 }
 
 // ---------- Scene: the only thing a renderer ever sees ----------
@@ -99,6 +116,7 @@ export type StyleToken =
   | 'laneBackfill'
   | 'laneCorrected'
   | 'laneGap'
+  | 'laneDropped'
   | 'gapFill'
   | 'trail';
 

@@ -2,7 +2,7 @@ import { Series } from './series.ts';
 import { Provenance } from './types.ts';
 import type { Bar, BarSource, Correction, Gap, StoreStats, Tick } from './types.ts';
 
-/** seq value for bars whose intra-bucket tick order is unknown (they came as whole bars) */
+/** at value for bars whose intra-bucket tick order is unknown (they came as whole bars) */
 const UNKNOWN = -1;
 
 export interface StoreOptions {
@@ -23,6 +23,11 @@ export const DEFAULT_STORE_OPTIONS: StoreOptions = {
   maxTicksPerBucket: 600,
 };
 
+/** remembered sequence numbers for dedupe (~68 min at 1 msg/s) */
+const SEQ_WINDOW = 4096;
+/** a jump bigger than this is not a count of lost messages (e.g. the relay restarted) */
+const MAX_COUNTABLE_JUMP = 100_000;
+
 /** What an update did. `changedFrom` is the earliest bucket time whose values changed. */
 export interface UpdateResult {
   status: 'applied' | 'duplicate' | 'noop' | 'rejected';
@@ -30,12 +35,14 @@ export interface UpdateResult {
   changedFrom?: number;
   correction?: Correction;
   gap?: Gap;
+  /** set when the tick's seq jumped: messages were lost in transit */
+  dropped?: Gap;
   /** true when the bar set itself changed (insert/trim), not just values of existing bars */
   structural?: boolean;
 }
 
 interface TickBucket {
-  seq: number[];
+  at: number[];
   price: number[];
 }
 
@@ -47,9 +54,13 @@ export class BarStore {
   readonly opts: StoreOptions;
   readonly series = new Series();
   /** ordering keys of the first/last tick applied to each bar (ms), UNKNOWN for whole bars */
-  #firstSeq: number[] = [];
-  #lastSeq: number[] = [];
+  #firstAt: number[] = [];
+  #lastAt: number[] = [];
   #ticks = new Map<number, TickBucket>();
+  #seen = new Set<number>();
+  #seenOrder: number[] = [];
+  #maxSeq = -Infinity;
+  #maxSeqBucket = 0;
   readonly stats: StoreStats = {
     bars: 0,
     ticksApplied: 0,
@@ -58,6 +69,7 @@ export class BarStore {
     gapsOpened: 0,
     rejected: 0,
     trimmed: 0,
+    seqJumps: 0,
   };
 
   constructor(opts: Partial<StoreOptions> = {}) {
@@ -89,9 +101,12 @@ export class BarStore {
   setHistory(bars: readonly Bar[]): { accepted: number; rejected: number; gaps: Gap[] } {
     const s = this.series;
     s.clear();
-    this.#firstSeq.length = 0;
-    this.#lastSeq.length = 0;
+    this.#firstAt.length = 0;
+    this.#lastAt.length = 0;
     this.#ticks.clear();
+    this.#seen.clear();
+    this.#seenOrder.length = 0;
+    this.#maxSeq = -Infinity;
     for (const k of Object.keys(this.stats) as (keyof StoreStats)[]) this.stats[k] = 0;
 
     const clean: Bar[] = [];
@@ -111,8 +126,8 @@ export class BarStore {
         continue;
       }
       s.push(b.time, b.open, b.high, b.low, b.close, b.volume ?? 0, Provenance.original);
-      this.#firstSeq.push(UNKNOWN);
-      this.#lastSeq.push(UNKNOWN);
+      this.#firstAt.push(UNKNOWN);
+      this.#lastAt.push(UNKNOWN);
     }
     this.stats.rejected = rejected;
     this.#trim();
@@ -124,7 +139,11 @@ export class BarStore {
    * Apply one tick.
    * - Bucket = floor(time / base).
    * - Older than the retained window: rejected (we cannot place it honestly).
-   * - Exact duplicate (same ordering key and price, within the retained tick window): no-op.
+   * - Duplicate: with `seq`, a sequence number already seen; without it, same receive time and
+   *   price as a retained tick of that bucket. No-op either way.
+   * - `seq` jumped past the highest seen + 1: messages were dropped. The bars from the last
+   *   received message's bucket to this one are flagged `dropped` and a 'dropped' Gap is returned
+   *   (the feed backfills on it). A lower, unseen seq is just a late message: applied normally.
    * - New bucket after the last: new bar O=H=L=C=price. If buckets were skipped, a Gap is reported.
    * - Existing bucket: high/low/volume merge. Close only moves if the tick is newer than the last
    *   tick applied to that bucket. Open only moves if the tick is older than the first one.
@@ -141,45 +160,59 @@ export class BarStore {
     const s = this.series;
     const price = tick.price;
     const vol = tick.volume !== undefined && Number.isFinite(tick.volume) && tick.volume > 0 ? tick.volume : 0;
-    const seq = tick.receivedAt !== undefined && Number.isFinite(tick.receivedAt) ? tick.receivedAt : tick.time * 1000;
+    const at = tick.receivedAt !== undefined && Number.isFinite(tick.receivedAt) ? tick.receivedAt : tick.time * 1000;
     const bucket = this.bucketOf(tick.time);
 
     if (s.length && bucket < s.time[0]) {
       this.stats.rejected++;
       return { status: 'rejected', reason: 'before retained window' };
     }
-    if (this.#isDuplicateTick(bucket, seq, price)) {
+    const seq = tick.seq !== undefined && Number.isFinite(tick.seq) ? tick.seq : undefined;
+    if (seq !== undefined ? this.#seen.has(seq) : this.#isDuplicateTick(bucket, at, price)) {
       this.stats.duplicates++;
       return { status: 'duplicate' };
     }
+    const r = this.#mergeTick(bucket, at, price, vol);
+    if (seq !== undefined) {
+      const dropped = this.#trackSeq(seq, bucket);
+      if (dropped) {
+        r.dropped = dropped;
+        r.changedFrom = Math.min(r.changedFrom ?? dropped.from, dropped.from);
+        if (r.status === 'noop') r.status = 'applied';
+      }
+    }
+    return r;
+  }
 
+  #mergeTick(bucket: number, at: number, price: number, vol: number): UpdateResult {
+    const s = this.series;
     const i = s.indexOf(bucket);
     if (i >= 0) {
       const isLast = i === s.length - 1;
       const before = s.bar(i);
-      const fs = this.#firstSeq[i];
-      const ls = this.#lastSeq[i];
-      const late = !isLast || (ls !== UNKNOWN && seq < ls);
+      const fs = this.#firstAt[i];
+      const ls = this.#lastAt[i];
+      const late = !isLast || (ls !== UNKNOWN && at < ls);
 
       let open = s.open[i];
       let close = s.close[i];
-      if (fs !== UNKNOWN && seq < fs) {
+      if (fs !== UNKNOWN && at < fs) {
         open = price;
-        this.#firstSeq[i] = seq;
+        this.#firstAt[i] = at;
       }
       if (ls === UNKNOWN) {
         if (isLast) {
           close = price;
-          this.#lastSeq[i] = seq;
+          this.#lastAt[i] = at;
         }
-      } else if (seq >= ls) {
+      } else if (at >= ls) {
         close = price;
-        this.#lastSeq[i] = seq;
+        this.#lastAt[i] = at;
       }
       const high = Math.max(s.high[i], price);
       const low = Math.min(s.low[i], price);
       s.set(i, open, high, low, close, s.volume[i] + vol);
-      this.#retainTick(bucket, seq, price);
+      this.#retainTick(bucket, at, price);
       this.stats.ticksApplied++;
 
       const changed =
@@ -199,9 +232,9 @@ export class BarStore {
     const appended = pos === s.length;
     const flags = appended ? Provenance.original : Provenance.corrected;
     s.insertAt(pos, bucket, price, price, price, price, vol, flags);
-    this.#firstSeq.splice(pos, 0, seq);
-    this.#lastSeq.splice(pos, 0, seq);
-    this.#retainTick(bucket, seq, price);
+    this.#firstAt.splice(pos, 0, at);
+    this.#lastAt.splice(pos, 0, at);
+    this.#retainTick(bucket, at, price);
     this.stats.ticksApplied++;
     const result: UpdateResult = { status: 'applied', changedFrom: bucket, structural: true };
     if (appended) {
@@ -236,6 +269,7 @@ export class BarStore {
     const v = bar.volume ?? 0;
     const i = s.indexOf(t);
     if (i >= 0) {
+      const wasDropped = (s.flags[i] & Provenance.dropped) !== 0;
       if (
         s.open[i] === bar.open &&
         s.high[i] === bar.high &&
@@ -243,14 +277,21 @@ export class BarStore {
         s.close[i] === bar.close &&
         (bar.volume === undefined || s.volume[i] === v)
       ) {
+        if (wasDropped && source === 'backfill') {
+          // backfill confirmed what we had despite the lost messages
+          s.flags[i] = (s.flags[i] & ~Provenance.dropped) | Provenance.backfill;
+          return { status: 'applied', changedFrom: t };
+        }
         this.stats.duplicates++;
         return { status: 'duplicate' };
       }
+      // a whole bar supersedes whatever lost messages left behind
+      s.flags[i] &= ~Provenance.dropped;
       const isLast = i === s.length - 1;
       const before = s.bar(i);
       s.set(i, bar.open, bar.high, bar.low, bar.close, bar.volume === undefined ? s.volume[i] : v);
-      this.#firstSeq[i] = UNKNOWN;
-      this.#lastSeq[i] = UNKNOWN;
+      this.#firstAt[i] = UNKNOWN;
+      this.#lastAt[i] = UNKNOWN;
       if (isLast && source === 'live') return { status: 'applied', changedFrom: t };
       s.flags[i] |= Provenance.corrected;
       this.stats.corrections++;
@@ -272,8 +313,8 @@ export class BarStore {
     let flags: number = backfill ? Provenance.backfill : Provenance.original;
     if (!appended && !prepended) flags |= backfill ? 0 : Provenance.corrected;
     s.insertAt(pos, t, bar.open, bar.high, bar.low, bar.close, v, flags);
-    this.#firstSeq.splice(pos, 0, UNKNOWN);
-    this.#lastSeq.splice(pos, 0, UNKNOWN);
+    this.#firstAt.splice(pos, 0, UNKNOWN);
+    this.#lastAt.splice(pos, 0, UNKNOWN);
     const result: UpdateResult = { status: 'applied', changedFrom: t, structural: true };
     if (appended) {
       result.gap = this.#gapBefore(pos);
@@ -301,7 +342,7 @@ export class BarStore {
       const prev = s.time[i - 1];
       if (prev >= to) break;
       const d = s.time[i] - prev;
-      if (d > step) out.push({ from: prev + step, to: s.time[i], bars: d / step - 1 });
+      if (d > step) out.push({ from: prev + step, to: s.time[i], bars: d / step - 1, reason: 'no-data' });
     }
     return out;
   }
@@ -311,6 +352,28 @@ export class BarStore {
     return this.#ticks.get(bucket);
   }
 
+  #trackSeq(seq: number, bucket: number): Gap | undefined {
+    this.#seen.add(seq);
+    this.#seenOrder.push(seq);
+    if (this.#seenOrder.length > SEQ_WINDOW) this.#seen.delete(this.#seenOrder.shift()!);
+    let dropped: Gap | undefined;
+    if (this.#maxSeq !== -Infinity && seq > this.#maxSeq + 1) {
+      const step = this.opts.baseSeconds;
+      const from = Math.min(this.#maxSeqBucket, bucket);
+      const to = Math.max(this.#maxSeqBucket, bucket) + step;
+      const s = this.series;
+      for (let i = s.lowerBound(from); i < s.length && s.time[i] < to; i++) s.flags[i] |= Provenance.dropped;
+      const jump = seq - this.#maxSeq - 1;
+      this.stats.seqJumps++;
+      dropped = { from, to, bars: (to - from) / step, reason: 'dropped', missing: jump <= MAX_COUNTABLE_JUMP ? jump : null };
+    }
+    if (seq > this.#maxSeq) {
+      this.#maxSeq = seq;
+      this.#maxSeqBucket = bucket;
+    }
+    return dropped;
+  }
+
   #gapBefore(pos: number): Gap | undefined {
     if (pos === 0) return undefined;
     const s = this.series;
@@ -318,33 +381,33 @@ export class BarStore {
     const d = s.time[pos] - s.time[pos - 1];
     if (d <= step) return undefined;
     this.stats.gapsOpened++;
-    return { from: s.time[pos - 1] + step, to: s.time[pos], bars: d / step - 1 };
+    return { from: s.time[pos - 1] + step, to: s.time[pos], bars: d / step - 1, reason: 'no-data' };
   }
 
-  #isDuplicateTick(bucket: number, seq: number, price: number): boolean {
+  #isDuplicateTick(bucket: number, at: number, price: number): boolean {
     const tb = this.#ticks.get(bucket);
     if (!tb) return false;
-    for (let k = tb.seq.length - 1; k >= 0; k--) {
-      if (tb.seq[k] === seq && tb.price[k] === price) return true;
+    for (let k = tb.at.length - 1; k >= 0; k--) {
+      if (tb.at[k] === at && tb.price[k] === price) return true;
     }
     return false;
   }
 
-  #retainTick(bucket: number, seq: number, price: number): void {
+  #retainTick(bucket: number, at: number, price: number): void {
     let tb = this.#ticks.get(bucket);
     if (!tb) {
       // only keep ticks for the newest `tickBuckets` buckets
       const last = this.lastTime() ?? bucket;
       if (bucket < last - this.opts.tickBuckets * this.opts.baseSeconds) return;
-      tb = { seq: [], price: [] };
+      tb = { at: [], price: [] };
       this.#ticks.set(bucket, tb);
       if (this.#ticks.size > this.opts.tickBuckets) this.#evictOldestTicks(last);
     }
-    if (tb.seq.length >= this.opts.maxTicksPerBucket) return;
-    // keep sorted by seq; the common case (in order) is a push
-    let k = tb.seq.length;
-    while (k > 0 && tb.seq[k - 1] > seq) k--;
-    tb.seq.splice(k, 0, seq);
+    if (tb.at.length >= this.opts.maxTicksPerBucket) return;
+    // keep sorted by at; the common case (in order) is a push
+    let k = tb.at.length;
+    while (k > 0 && tb.at[k - 1] > at) k--;
+    tb.at.splice(k, 0, at);
     tb.price.splice(k, 0, price);
   }
 
@@ -361,8 +424,8 @@ export class BarStore {
     const drop = s.length - cap;
     const cutoff = s.time[drop];
     s.removeFront(drop);
-    this.#firstSeq.splice(0, drop);
-    this.#lastSeq.splice(0, drop);
+    this.#firstAt.splice(0, drop);
+    this.#lastAt.splice(0, drop);
     for (const key of this.#ticks.keys()) if (key < cutoff) this.#ticks.delete(key);
     this.stats.trimmed += drop;
   }

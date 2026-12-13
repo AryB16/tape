@@ -32,8 +32,8 @@ export function computeLayout(width: number, height: number, m: FontMetrics, pri
 }
 
 export interface TickPath {
-  /** ordering keys in ms */
-  seq: readonly number[];
+  /** receive or event times in ms, in order */
+  at: readonly number[];
   price: readonly number[];
 }
 
@@ -154,12 +154,12 @@ export function buildBase(p: BaseInput): DrawOp[] {
       const span = sp * 0.42;
       for (let i = p.from; i < p.to; i++) {
         const tp = p.ticksOf(s.time[i]);
-        if (!tp || tp.seq.length < 2) continue;
+        if (!tp || tp.at.length < 2) continue;
         const cx = X(s.time[i] / tf);
         const t0 = s.time[i] * 1000;
         const dur = tf * 1000;
-        for (let k = 0; k < tp.seq.length; k++) {
-          const f = Math.min(1, Math.max(0, (tp.seq[k] - t0) / dur));
+        for (let k = 0; k < tp.at.length; k++) {
+          const f = Math.min(1, Math.max(0, (tp.at[k] - t0) / dur));
           pts.push(cx - span + f * 2 * span, Y(tp.price[k]));
         }
         pts.push(NaN, NaN);
@@ -220,7 +220,9 @@ export function buildBase(p: BaseInput): DrawOp[] {
       }
       const f = s.flags[i];
       const style: StyleToken =
-        f & Provenance.corrected
+        f & Provenance.dropped
+          ? 'laneDropped'
+          : f & Provenance.corrected
           ? 'laneCorrected'
           : f & Provenance.backfill
             ? 'laneBackfill'

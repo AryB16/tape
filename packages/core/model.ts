@@ -186,6 +186,7 @@ export class ChartModel {
       this.#emit({ type: 'correction', data: r.correction });
     }
     if (r.gap) this.#emit({ type: 'gap', data: r.gap });
+    if (r.dropped) this.#emit({ type: 'gap', data: r.dropped });
     this.#growPriceChars();
     const before = this.#vp;
     this.#vp = VP.syncLive(this.#vp, this.#extent());
@@ -419,19 +420,19 @@ export class ChartModel {
     const base = this.store.opts.baseSeconds;
     const sec = TF_SECONDS[tf];
     if (sec === base) return this.store.ticksOf(bucketTime);
-    let seq: number[] | undefined;
+    let at: number[] | undefined;
     let price: number[] | undefined;
     for (let t = bucketTime; t < bucketTime + sec; t += base) {
       const tb = this.store.ticksOf(t);
       if (!tb) continue;
-      seq ??= [];
+      at ??= [];
       price ??= [];
-      for (let k = 0; k < tb.seq.length; k++) {
-        seq.push(tb.seq[k]);
+      for (let k = 0; k < tb.at.length; k++) {
+        at.push(tb.at[k]);
         price.push(tb.price[k]);
       }
     }
-    return seq ? { seq, price: price! } : undefined;
+    return at ? { at, price: price! } : undefined;
   }
 
   /** Human description of where a bar's data came from (shown in the legend). */
@@ -441,6 +442,7 @@ export class ChartModel {
     const f = s.flags[index];
     const t = s.time[index];
     const decimals = priceDecimals(s.close[index]);
+    if (f & Provenance.dropped) return 'Incomplete · feed messages lost in transit, backfill pending';
     if (f & Provenance.corrected) {
       // newest correction inside this bucket
       let c: Correction | undefined;
@@ -503,14 +505,14 @@ export class ChartModel {
     const prov = this.provenanceOf(i, tf);
     if (prov) {
       const f = s.flags[i];
-      lines.push([{ text: prov, style: f & Provenance.corrected ? 'warn' : f & Provenance.backfill ? 'accent' : 'text2' }]);
+      lines.push([{ text: prov, style: f & Provenance.dropped ? 'down' : f & Provenance.corrected ? 'warn' : f & Provenance.backfill ? 'accent' : 'text2' }]);
     }
     if (this.#scale && (s.high[i] > this.#scale.scale.max || s.low[i] < this.#scale.scale.min)) {
       lines.push([{ text: 'Wick clipped by robust scale · outlier vs visible range', style: 'text2' }]);
     }
     if (this.opts.features.tickTrail) {
       const tp = this.ticksOf(s.time[i], tf);
-      if (tp && tp.seq.length >= 2) {
+      if (tp && tp.at.length >= 2) {
         let hi = 0;
         let lo = 0;
         for (let k = 1; k < tp.price.length; k++) {
@@ -518,7 +520,7 @@ export class ChartModel {
           if (tp.price[k] < tp.price[lo]) lo = k;
         }
         const order = hi === lo ? 'flat' : hi < lo ? 'high came first, then low' : 'low came first, then high';
-        lines.push([{ text: `Path · ${tp.seq.length} ticks · ${order}`, style: 'text2' }]);
+        lines.push([{ text: `Path · ${tp.at.length} ticks · ${order}`, style: 'text2' }]);
       }
     }
     return lines;

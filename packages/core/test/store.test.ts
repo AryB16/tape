@@ -27,7 +27,7 @@ test('setHistory sorts, floors to the bucket, dedupes (last wins), drops invalid
 test('history gaps are reported, never filled', () => {
   const s = new BarStore();
   const r = s.setHistory([bar(0), bar(1), bar(5), bar(6)]);
-  assert.deepEqual(r.gaps, [{ from: T0 + 120, to: T0 + 300, bars: 3 }]);
+  assert.deepEqual(r.gaps, [{ from: T0 + 120, to: T0 + 300, bars: 3, reason: 'no-data' }]);
   assert.equal(s.length, 4, 'no candles invented');
 });
 
@@ -82,7 +82,7 @@ test('appending past a hole reports the gap and draws nothing in it', () => {
   const s = new BarStore();
   s.setHistory(hist(3));
   const r = s.applyTick({ time: T0 + 5 * 60 + 3, price: 110 });
-  assert.deepEqual(r.gap, { from: T0 + 180, to: T0 + 300, bars: 2 });
+  assert.deepEqual(r.gap, { from: T0 + 180, to: T0 + 300, bars: 2, reason: 'no-data' });
   assert.equal(s.length, 4);
   assert.equal(s.stats.gapsOpened, 1);
 });
@@ -213,4 +213,72 @@ test('ticks are retained per bucket in order, for the newest buckets only', () =
   assert.equal(s.ticksOf(T0), undefined);
   const last = s.ticksOf(T0 + 180)!;
   assert.deepEqual(last.price, [110, 120, 130]);
+});
+
+// ---------- relay sequence numbers ----------
+
+const tk = (sec: number, price: number, seq: number) => ({ time: T0 + sec, price, seq, receivedAt: (T0 + sec) * 1000 });
+
+test('seq: a repeated sequence number is a duplicate', () => {
+  const s = new BarStore();
+  s.applyTick({ ...tk(1, 100, 41), volume: 1 });
+  const r = s.applyTick({ ...tk(1, 100, 41), volume: 1 });
+  assert.equal(r.status, 'duplicate');
+  assert.equal(s.series.volume[0], 1);
+});
+
+test('seq: two real trades at the same price in the same second are both counted', () => {
+  // Twelve Data floors timestamps to the minute: time+price cannot tell these apart.
+  const s = new BarStore();
+  s.applyTick({ time: T0, price: 100, volume: 1, seq: 1 });
+  const r = s.applyTick({ time: T0, price: 100, volume: 1, seq: 2 });
+  assert.notEqual(r.status, 'duplicate');
+  assert.equal(s.series.volume[0], 2);
+  // without seq the same pair is (correctly, for that key) collapsed: the reason seq exists
+  const t = new BarStore();
+  t.applyTick({ time: T0, price: 100, volume: 1 });
+  assert.equal(t.applyTick({ time: T0, price: 100, volume: 1 }).status, 'duplicate');
+});
+
+test('seq: a jump means messages were dropped: bars flagged, dropped gap reported', () => {
+  const s = new BarStore();
+  s.applyTick(tk(5, 100, 10));
+  s.applyTick(tk(30, 101, 11));
+  const r = s.applyTick(tk(60 + 20, 102, 15)); // 12, 13, 14 lost
+  assert.deepEqual(r.dropped, { from: T0, to: T0 + 120, bars: 2, reason: 'dropped', missing: 3 });
+  assert.ok(s.series.flags[0] & Provenance.dropped);
+  assert.ok(s.series.flags[1] & Provenance.dropped);
+  assert.equal(s.stats.seqJumps, 1);
+});
+
+test('seq: a late (lower, unseen) message is applied, not a jump', () => {
+  const s = new BarStore();
+  s.applyTick(tk(5, 100, 10));
+  s.applyTick(tk(10, 100, 12)); // jump of 1 (11 missing)
+  const late = s.applyTick(tk(7, 99, 11));
+  assert.equal(late.status, 'applied');
+  assert.equal(late.dropped, undefined);
+  assert.equal(s.series.low[0], 99);
+});
+
+test('seq: relay restart (huge forward jump) is reported with an unknown count', () => {
+  const s = new BarStore();
+  s.applyTick(tk(5, 100, 1_765_600_000_000_000));
+  const r = s.applyTick(tk(10, 100, 1_765_600_900_000_000));
+  assert.equal(r.dropped?.missing, null);
+});
+
+test('seq: backfill clears the dropped flag (confirmed as backfill, or corrected if it differs)', () => {
+  const s = new BarStore();
+  s.applyTick(tk(5, 100, 1));
+  s.applyTick(tk(65, 101, 5));
+  s.applyTick(tk(125, 102, 6)); // bar 0 and 1 flagged dropped, bar 2 not
+  const same = s.series.bar(0);
+  const r0 = s.upsertBar(same, 'backfill');
+  assert.equal(r0.status, 'applied');
+  assert.equal(s.series.flags[0], Provenance.backfill);
+  const r1 = s.upsertBar({ ...s.series.bar(1), high: 105 }, 'backfill');
+  assert.equal(r1.correction?.kind, 'replaced');
+  assert.equal(s.series.flags[1] & Provenance.dropped, 0);
+  assert.ok(s.series.flags[1] & Provenance.corrected);
 });
