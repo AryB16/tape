@@ -382,7 +382,7 @@ export class BarStore {
             if (!this.#holes.some((o) => t >= o.gap.from && t < o.gap.to)) s.flags[i] &= ~Provenance.dropped;
           }
           this.stats.seqHealed++;
-          healed = h.gap;
+          healed = { ...h.gap, reason: 'healed', missing: 0 };
         }
       }
     }

@@ -9,6 +9,7 @@ export class FaultInjector {
   #reorder = 0;
   #held: Tick[] = [];
   #dropUntil = 0;
+  #rewrite: ((t: Tick) => Tick) | null = null;
   dropped = 0;
   onChange: () => void = () => {};
 
@@ -33,7 +34,19 @@ export class FaultInjector {
     this.dropped = 0;
   }
 
+  /**
+   * Alter the next real message (it keeps its real seq, so to the chart it is a genuine
+   * message from the stream): a bad print, or a trade stamped minutes in the past.
+   */
+  rewriteNext(fn: (t: Tick) => Tick): void {
+    this.#rewrite = fn;
+  }
+
   transform = (t: Tick, emit: (t: Tick) => void): void => {
+    if (this.#rewrite) {
+      t = this.#rewrite(t);
+      this.#rewrite = null;
+    }
     if (this.dropping) {
       this.dropped++;
       this.onChange();

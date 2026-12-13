@@ -74,7 +74,6 @@ export function createFeed(opts: FeedOptions, sink: FeedSink): Feed {
   const missing = new Set<number>();
   /** first tick after (re)connect: check the seam between history and live */
   let seamCheck = false;
-  let seamRetry: ReturnType<typeof setTimeout> | null = null;
   let watchdog: ReturnType<typeof setInterval> | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let backfillTimer: ReturnType<typeof setTimeout> | null = null;
@@ -100,17 +99,10 @@ export function createFeed(opts: FeedOptions, sink: FeedSink): Feed {
     }
     if (seamCheck) {
       // REST history usually lags the stream by a minute: if the first live tick lands past
-      // the newest bar + 1, fetch the seam now and once more later (REST may not have it yet).
+      // the newest bar + 1, fetch the seam (retried once if REST doesn't have it yet).
       seamCheck = false;
       const lb = opts.lastBarTime?.() ?? null;
-      if (lb !== null && Math.floor(t.time / 60) * 60 > lb + 60) {
-        scheduleBackfill(lb, true);
-        if (seamRetry) clearTimeout(seamRetry);
-        seamRetry = setTimeout(() => {
-          seamRetry = null;
-          scheduleBackfill(lb, true);
-        }, 45_000);
-      }
+      if (lb !== null && Math.floor(t.time / 60) * 60 > lb + 60) scheduleBackfill(lb, true);
     }
     if (lastTickTime === null || t.time > lastTickTime) lastTickTime = t.time;
     sink.pushTick(t);
@@ -125,11 +117,12 @@ export function createFeed(opts: FeedOptions, sink: FeedSink): Feed {
     return body.bars;
   }
 
-  async function backfill(from: number): Promise<number> {
+  async function backfillBars(from: number): Promise<Bar[]> {
     const bars = await getBars(from, 5000);
     for (const b of bars) sink.pushBar(b, 'backfill');
-    return bars.length;
+    return bars;
   }
+  const backfill = async (from: number) => (await backfillBars(from)).length;
 
   /**
    * Backfill after a loss, from the bucket of the last tick seen before it (one bucket earlier:
@@ -137,6 +130,7 @@ export function createFeed(opts: FeedOptions, sink: FeedSink): Feed {
    * missing (`force` for reconnects), so reordered-but-complete streams don't cost a REST call.
    * Several triggers inside the wait coalesce into one request from the earliest point.
    */
+  let lossRetry: ReturnType<typeof setTimeout> | null = null;
   const scheduleBackfill = (from: number | null, force = false) => {
     const start = from ?? opts.lastBarTime?.() ?? null;
     if (start !== null) backfillFrom = backfillFrom === null ? start : Math.min(backfillFrom, start);
@@ -149,9 +143,20 @@ export function createFeed(opts: FeedOptions, sink: FeedSink): Feed {
       backfillFrom = null;
       missing.clear();
       if (!needed || fromT === null || stopped) return;
+      // the loss ends in the minute we're in now; REST only has it once that minute closes
+      const lossEnd = Math.floor(Date.now() / 60_000) * 60;
       try {
-        const n = await backfill(Math.floor(fromT / 60) * 60 - 60);
-        if (!stopped) setStatus(status, { backfilled: n });
+        const bars = await backfillBars(Math.floor(fromT / 60) * 60 - 60);
+        if (stopped) return;
+        setStatus(status, { backfilled: bars.length });
+        const newest = bars.length ? bars[bars.length - 1].time : -Infinity;
+        if (newest < lossEnd && !lossRetry) {
+          // REST hasn't caught up: one more try after that minute has closed
+          lossRetry = setTimeout(() => {
+            lossRetry = null;
+            scheduleBackfill(fromT, true);
+          }, 65_000);
+        }
       } catch {
         /* the next reconnect / jump tries again */
       }
@@ -239,8 +244,8 @@ export function createFeed(opts: FeedOptions, sink: FeedSink): Feed {
       if (watchdog) clearInterval(watchdog);
       if (retry) clearTimeout(retry);
       if (backfillTimer) clearTimeout(backfillTimer);
-      if (seamRetry) clearTimeout(seamRetry);
-      watchdog = retry = backfillTimer = seamRetry = null;
+      if (lossRetry) clearTimeout(lossRetry);
+      watchdog = retry = backfillTimer = lossRetry = null;
       const s = ws;
       ws = null;
       s?.close();

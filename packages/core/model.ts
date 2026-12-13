@@ -187,6 +187,7 @@ export class ChartModel {
     }
     if (r.gap) this.#emit({ type: 'gap', data: r.gap });
     if (r.dropped) this.#emit({ type: 'gap', data: r.dropped });
+    if (r.healed) this.#emit({ type: 'gap', data: r.healed });
     this.#growPriceChars();
     const before = this.#vp;
     this.#vp = VP.syncLive(this.#vp, this.#extent());

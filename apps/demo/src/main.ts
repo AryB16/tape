@@ -46,11 +46,16 @@ async function boot(symbol: string): Promise<void> {
   el.chart.replaceChildren();
   chart = createChart(el.chart, { timeframe, timeZone: ZONE, features });
   const c = chart;
+  // ?debug exposes the public API object for harness poking. It holds no raw series: those
+  // live in private fields inside the chart.
+  if (new URLSearchParams(location.search).has('debug')) (window as unknown as { tape: Chart }).tape = c;
   unsub = [
     c.on('gap', (g) =>
       g.reason === 'dropped'
-        ? log('gap', `Messages lost${g.missing ? ` (${g.missing})` : ''} · ${g.bars} bar(s) marked incomplete`)
-        : log('gap', `Gap · ${g.bars} min without data at ${clock.format(g.from * 1000)}`),
+        ? log('gap', `Sequence jump${g.missing ? ` · ${g.missing} message(s) missing` : ''} · ${g.bars} bar(s) marked incomplete`)
+        : g.reason === 'healed'
+          ? log('ok', 'Missing messages arrived late (reordered) · nothing lost, incomplete mark cleared')
+          : log('gap', `Gap · ${g.bars} min without data at ${clock.format(g.from * 1000)}`),
     ),
     c.on('correction', (k) => {
       const what = { 'late-tick': 'Late tick merged', 'late-bar': 'Late bar inserted', replaced: 'Bar replaced', 'gap-filled': 'Gap filled' }[k.kind];
@@ -67,7 +72,6 @@ async function boot(symbol: string): Promise<void> {
       symbol,
       lastBarTime: () => chart?.getState().lastTime ?? null,
       transform: (t, emit) => {
-        lastSeq = t.seq ?? lastSeq;
         faults.transform(t, (x) => {
           emit(x);
           onPrice(x.price);
@@ -217,19 +221,12 @@ const FAULTS: Record<string, (btn: HTMLButtonElement) => void> = {
   reorder() {
     faults.reorder(4);
     log('ok', 'Injecting: holding 4 ticks, then delivering newest first');
-    const before = stateOrNull()?.stats.seqHealed ?? 0;
-    afterTicks(5, () => {
-      const healed = (stateOrNull()?.stats.seqHealed ?? 0) - before;
-      log('ok', healed ? 'Reordered ticks arrived · sequence hole healed, close is the newest tick' : 'Reordered ticks applied');
-    });
+    afterTicks(4, () => log('ok', 'Reordered ticks applied · close is still the newest tick by receive time'));
   },
   'late-tick'() {
-    const s = stateOrNull();
-    if (!s?.lastBar || lastPrice === null) return;
-    const t = s.lastBar.time - 180;
-    // a message from 3 minutes ago that arrives now; its seq sits below the newest one
-    chart!.pushTick({ time: t + 30, price: Math.round(lastPrice * 1.0025 * 100) / 100, receivedAt: Date.now(), seq: lastSeq - 0.5 });
-    log('ok', `Injected: late tick for ${clock.format(t * 1000)} (+0.25%)`);
+    // the next real message arrives stamped 3 minutes in the past, 0.25% above market
+    faults.rewriteNext((t) => ({ ...t, time: t.time - 180, price: Math.round(t.price * 1.0025 * 100) / 100 }));
+    log('ok', 'Injecting: next message carries a timestamp from 3 min ago (+0.25%)');
   },
   'late-bar'() {
     const s = stateOrNull();
@@ -260,11 +257,8 @@ const FAULTS: Record<string, (btn: HTMLButtonElement) => void> = {
     feed.dropConnection();
   },
   spike() {
-    const s = stateOrNull();
-    if (!s?.lastBar || lastPrice === null) return;
-    lastSeq += 0.001; // a real message in the stream: fresh seq
-    chart!.pushTick({ time: Date.now() / 1000, price: Math.round(lastPrice * 1.06 * 100) / 100, receivedAt: Date.now(), seq: lastSeq });
-    log('ok', 'Injected: one print 6% above market · robust scale keeps the view; turn it off to compare');
+    faults.rewriteNext((t) => ({ ...t, price: Math.round(t.price * 1.06 * 100) / 100 }));
+    log('ok', 'Injecting: next print 6% above market · robust scale keeps the view; turn it off to compare');
   },
   async replay() {
     const s = stateOrNull();
@@ -283,11 +277,16 @@ document.querySelectorAll<HTMLButtonElement>('[data-fault]').forEach((b) =>
   }),
 );
 
+/** run fn once n more messages (applied or deduped) have reached the chart */
 function afterTicks(n: number, fn: () => void): void {
-  const start = stateOrNull()?.stats.ticksApplied ?? 0;
+  const seen = () => {
+    const st = stateOrNull()?.stats;
+    return st ? st.ticksApplied + st.duplicates : 0;
+  };
+  const start = seen();
   const iv = setInterval(() => {
     const s = stateOrNull();
-    if (!s || s.stats.ticksApplied - start >= n || s.stats.duplicates > 0) {
+    if (!s || seen() - start >= n) {
       clearInterval(iv);
       setTimeout(fn, 1200);
     }

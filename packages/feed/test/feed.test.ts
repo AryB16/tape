@@ -108,8 +108,9 @@ test('feed: reconnect backfills; stop() leaves no timers behind', async () => {
   mock.timers.reset();
 });
 
-test('feed: the history/live seam is backfilled when the first live tick skips a bucket', async () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+test('feed: the history/live seam is backfilled, and retried once when REST lags', async () => {
+  // wall clock is in the minute T+120; REST (fake) only has T+60
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: (T + 130) * 1000 });
   const { feed, fetches } = setup();
   feed.start();
   FakeWS.last!.send({ type: 'hello' });
@@ -117,10 +118,13 @@ test('feed: the history/live seam is backfilled when the first live tick skips a
   mock.timers.tick(2100);
   await flush();
   assert.equal(fetches.length, 1, 'immediate seam fetch');
-  mock.timers.tick(45_000);
+  mock.timers.tick(65_000);
   mock.timers.tick(2100);
   await flush();
-  assert.equal(fetches.length, 2, 'one retry, since REST often lags a minute');
+  assert.equal(fetches.length, 2, 'one retry, since REST lacked the minute the loss ended in');
+  mock.timers.tick(200_000);
+  await flush();
+  assert.ok(fetches.length <= 3, 'retries are bounded');
   feed.stop();
   mock.timers.reset();
 });

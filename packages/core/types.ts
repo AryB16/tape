@@ -59,13 +59,15 @@ export type BarSource = 'live' | 'backfill';
  * - 'no-data': buckets with no bar at all.
  * - 'dropped': the feed's sequence number jumped, so the bars in [from, to) exist but are
  *   missing messages; they stay flagged until a backfill bar confirms or replaces them.
+ * - 'healed': an earlier 'dropped' gap was closed by the missing messages arriving late
+ *   (reordering, not loss); the flag is cleared.
  */
 export interface Gap {
   from: number;
   to: number;
   /** number of base buckets affected */
   bars: number;
-  reason: 'no-data' | 'dropped';
+  reason: 'no-data' | 'dropped' | 'healed';
   /** for 'dropped': how many messages were skipped (null if the jump is too large to be a count, e.g. relay restart) */
   missing?: number | null;
 }
