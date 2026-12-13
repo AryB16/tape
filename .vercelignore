@@ -1,0 +1,5 @@
+server
+node_modules
+dist
+apps/demo/dist
+.env

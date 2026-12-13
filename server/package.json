@@ -1,0 +1,20 @@
+{
+  "name": "tape-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keeps the Twelve Data key server-side: one upstream WebSocket, fan-out to browsers, REST history proxy.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "typescript": "~5.9.3"
+  }
+}

@@ -3,11 +3,84 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Tape · a lean charting library</title>
+    <meta name="theme-color" content="#111318" />
+    <title>Tape · a lean, portable charting library</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="chart" class="chart"></div>
+    <div class="app">
+      <header class="header">
+        <span class="wordmark">Tape</span>
+        <label class="symbol">
+          <select id="symbol" aria-label="Symbol">
+            <option>BTC/USD</option>
+            <option>ETH/USD</option>
+          </select>
+        </label>
+        <span class="price mono" id="price">–</span>
+        <span class="delta mono" id="delta"></span>
+        <span class="spacer"></span>
+        <span class="status" id="status" data-state="connecting"><i></i><span>Connecting</span></span>
+      </header>
+
+      <nav class="toolbar" aria-label="Chart controls">
+        <div class="seg" id="tf" role="radiogroup" aria-label="Timeframe">
+          <button role="radio" data-tf="1m" aria-checked="true">1m</button>
+          <button role="radio" data-tf="5m" aria-checked="false">5m</button>
+          <button role="radio" data-tf="15m" aria-checked="false">15m</button>
+          <button role="radio" data-tf="1h" aria-checked="false">1h</button>
+        </div>
+        <div class="toggles">
+          <button class="chip" data-feature="integrityLane" aria-pressed="true">Integrity lane</button>
+          <button class="chip" data-feature="robustAutoscale" aria-pressed="true">Robust scale</button>
+          <button class="chip" data-feature="tickTrail" aria-pressed="true">Tick trail</button>
+          <button class="chip" data-feature="ema" aria-pressed="true">EMA 20</button>
+        </div>
+        <span class="spacer"></span>
+        <span class="readout mono" id="resources" title="Listeners, observers, animation frames and timers held by the chart right now">–</span>
+        <button class="chip" id="faultsBtn" aria-expanded="false" aria-controls="faults">Fault injection</button>
+      </nav>
+
+      <main class="stage">
+        <div id="chart" class="chart"></div>
+        <aside class="faults" id="faults" hidden>
+          <div class="faults-head">
+            <span>Fault injection</span>
+            <button class="icon" id="faultsClose" aria-label="Close">✕</button>
+          </div>
+          <p class="hint">Each button breaks the live feed the way real networks do. The chart must stay correct; the lane under the time axis shows what happened to each candle.</p>
+          <div class="fault-grid">
+            <button data-fault="dup">Duplicate next 5 ticks</button>
+            <button data-fault="reorder">Reorder next 4 ticks</button>
+            <button data-fault="late-tick">Late tick into an older bar</button>
+            <button data-fault="late-bar">Provider corrects an old bar</button>
+            <button data-fault="drop">Drop messages for 75 s</button>
+            <button data-fault="disconnect">Force disconnect</button>
+            <button data-fault="spike">Bad print (spike)</button>
+            <button data-fault="replay">Replay last 30 bars</button>
+          </div>
+          <div class="legend">
+            <span><i class="k-orig"></i>Original</span>
+            <span><i class="k-back"></i>Backfilled</span>
+            <span><i class="k-corr"></i>Corrected</span>
+            <span><i class="k-drop"></i>Incomplete</span>
+            <span><i class="k-gap"></i>Gap</span>
+          </div>
+          <div class="log-head">
+            <span>Events</span>
+            <span class="mono stats" id="stats"></span>
+          </div>
+          <ol class="log mono" id="log" aria-live="polite"></ol>
+          <div class="lifecycle">
+            <button id="destroyBtn">Destroy chart</button>
+            <span class="hint">The counter in the toolbar must read 0 after destroy.</span>
+          </div>
+        </aside>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

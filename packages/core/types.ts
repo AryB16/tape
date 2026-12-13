@@ -93,6 +93,8 @@ export interface StoreStats {
   trimmed: number;
   /** sequence jumps seen (each one triggers a backfill in the feed) */
   seqJumps: number;
+  /** jumps later filled by reordered messages (not a real loss) */
+  seqHealed: number;
 }
 
 // ---------- Scene: the only thing a renderer ever sees ----------

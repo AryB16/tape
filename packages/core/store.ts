@@ -27,6 +27,8 @@ export const DEFAULT_STORE_OPTIONS: StoreOptions = {
 const SEQ_WINDOW = 4096;
 /** a jump bigger than this is not a count of lost messages (e.g. the relay restarted) */
 const MAX_COUNTABLE_JUMP = 100_000;
+/** jumps up to this size are remembered so late (reordered) messages can heal them */
+const MAX_TRACKED_HOLE = 256;
 
 /** What an update did. `changedFrom` is the earliest bucket time whose values changed. */
 export interface UpdateResult {
@@ -37,6 +39,8 @@ export interface UpdateResult {
   gap?: Gap;
   /** set when the tick's seq jumped: messages were lost in transit */
   dropped?: Gap;
+  /** set when this (late) message filled the last hole of an earlier jump: nothing was lost after all */
+  healed?: Gap;
   /** true when the bar set itself changed (insert/trim), not just values of existing bars */
   structural?: boolean;
 }
@@ -61,6 +65,7 @@ export class BarStore {
   #seenOrder: number[] = [];
   #maxSeq = -Infinity;
   #maxSeqBucket = 0;
+  #holes: { missing: Set<number>; gap: Gap }[] = [];
   readonly stats: StoreStats = {
     bars: 0,
     ticksApplied: 0,
@@ -70,6 +75,7 @@ export class BarStore {
     rejected: 0,
     trimmed: 0,
     seqJumps: 0,
+    seqHealed: 0,
   };
 
   constructor(opts: Partial<StoreOptions> = {}) {
@@ -107,6 +113,7 @@ export class BarStore {
     this.#seen.clear();
     this.#seenOrder.length = 0;
     this.#maxSeq = -Infinity;
+    this.#holes.length = 0;
     for (const k of Object.keys(this.stats) as (keyof StoreStats)[]) this.stats[k] = 0;
 
     const clean: Bar[] = [];
@@ -145,10 +152,14 @@ export class BarStore {
    *   received message's bucket to this one are flagged `dropped` and a 'dropped' Gap is returned
    *   (the feed backfills on it). A lower, unseen seq is just a late message: applied normally.
    * - New bucket after the last: new bar O=H=L=C=price. If buckets were skipped, a Gap is reported.
-   * - Existing bucket: high/low/volume merge. Close only moves if the tick is newer than the last
-   *   tick applied to that bucket. Open only moves if the tick is older than the first one.
-   *   A bar that arrived whole (history/backfill) keeps its provider close unless it is the
-   *   newest bar (the live bucket that history returned half-formed).
+   * - Newest bucket: high/low/volume merge. Close only moves if the tick is newer (by receive
+   *   time) than the last tick applied to it; open only if older than the first one. A newest
+   *   bar that arrived whole (history returns the forming bar) takes live closes from here on.
+   * - Older bucket (a newer one exists): open and close are final; a late tick can only widen
+   *   high/low and add volume. With minute-floored provider timestamps a late-delivered tick
+   *   has the newest receive time, so receive order cannot tell whether it was the last trade.
+   * - A `seq` jump that is later filled by the missing (reordered) messages heals: the
+   *   `dropped` flag is cleared and `healed` is returned. Holes are tracked up to 256 messages.
    * - Any change to a bucket that is not the newest, or from a tick older than the newest one
    *   in its bucket, is a correction: the bar is flagged and a Correction is returned.
    */
@@ -174,12 +185,14 @@ export class BarStore {
     }
     const r = this.#mergeTick(bucket, at, price, vol);
     if (seq !== undefined) {
-      const dropped = this.#trackSeq(seq, bucket);
-      if (dropped) {
-        r.dropped = dropped;
-        r.changedFrom = Math.min(r.changedFrom ?? dropped.from, dropped.from);
+      const { dropped, healed } = this.#trackSeq(seq, bucket);
+      for (const g of [dropped, healed]) {
+        if (!g) continue;
+        r.changedFrom = Math.min(r.changedFrom ?? g.from, g.from);
         if (r.status === 'noop') r.status = 'applied';
       }
+      if (dropped) r.dropped = dropped;
+      if (healed) r.healed = healed;
     }
     return r;
   }
@@ -196,18 +209,15 @@ export class BarStore {
 
       let open = s.open[i];
       let close = s.close[i];
-      if (fs !== UNKNOWN && at < fs) {
-        open = price;
-        this.#firstAt[i] = at;
-      }
-      if (ls === UNKNOWN) {
-        if (isLast) {
+      if (isLast) {
+        if (fs !== UNKNOWN && at < fs) {
+          open = price;
+          this.#firstAt[i] = at;
+        }
+        if (ls === UNKNOWN || at >= ls) {
           close = price;
           this.#lastAt[i] = at;
         }
-      } else if (at >= ls) {
-        close = price;
-        this.#lastAt[i] = at;
       }
       const high = Math.max(s.high[i], price);
       const low = Math.min(s.low[i], price);
@@ -352,11 +362,30 @@ export class BarStore {
     return this.#ticks.get(bucket);
   }
 
-  #trackSeq(seq: number, bucket: number): Gap | undefined {
+  #trackSeq(seq: number, bucket: number): { dropped?: Gap; healed?: Gap } {
     this.#seen.add(seq);
     this.#seenOrder.push(seq);
     if (this.#seenOrder.length > SEQ_WINDOW) this.#seen.delete(this.#seenOrder.shift()!);
     let dropped: Gap | undefined;
+    let healed: Gap | undefined;
+    if (seq < this.#maxSeq) {
+      // a late message: does it fill a hole we flagged?
+      const k = this.#holes.findIndex((h) => h.missing.has(seq));
+      if (k >= 0) {
+        const h = this.#holes[k];
+        h.missing.delete(seq);
+        if (h.missing.size === 0) {
+          this.#holes.splice(k, 1);
+          const s = this.series;
+          for (let i = s.lowerBound(h.gap.from); i < s.length && s.time[i] < h.gap.to; i++) {
+            const t = s.time[i];
+            if (!this.#holes.some((o) => t >= o.gap.from && t < o.gap.to)) s.flags[i] &= ~Provenance.dropped;
+          }
+          this.stats.seqHealed++;
+          healed = h.gap;
+        }
+      }
+    }
     if (this.#maxSeq !== -Infinity && seq > this.#maxSeq + 1) {
       const step = this.opts.baseSeconds;
       const from = Math.min(this.#maxSeqBucket, bucket);
@@ -366,12 +395,18 @@ export class BarStore {
       const jump = seq - this.#maxSeq - 1;
       this.stats.seqJumps++;
       dropped = { from, to, bars: (to - from) / step, reason: 'dropped', missing: jump <= MAX_COUNTABLE_JUMP ? jump : null };
+      if (jump <= MAX_TRACKED_HOLE) {
+        const missing = new Set<number>();
+        for (let q = this.#maxSeq + 1; q < seq; q++) missing.add(q);
+        this.#holes.push({ missing, gap: dropped });
+        if (this.#holes.length > 16) this.#holes.shift();
+      }
     }
     if (seq > this.#maxSeq) {
       this.#maxSeq = seq;
       this.#maxSeqBucket = bucket;
     }
-    return dropped;
+    return { dropped, healed };
   }
 
   #gapBefore(pos: number): Gap | undefined {

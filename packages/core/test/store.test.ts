@@ -98,7 +98,7 @@ test('tick into the newest bucket: high/low/close move, no correction', () => {
   assert.deepEqual(s.series.bar(2), { time: t, open: 102, high: 103.5, low: 100.5, close: 102, volume: 0 });
 });
 
-test('out-of-order tick in the same bucket: merges high/low, close only if newer', () => {
+test('out-of-order tick in the newest bucket: merges high/low, close only if newer', () => {
   const s = new BarStore();
   s.setHistory([]);
   const t = T0;
@@ -281,4 +281,28 @@ test('seq: backfill clears the dropped flag (confirmed as backfill, or corrected
   assert.equal(r1.correction?.kind, 'replaced');
   assert.equal(s.series.flags[1] & Provenance.dropped, 0);
   assert.ok(s.series.flags[1] & Provenance.corrected);
+});
+
+test('late tick for a closed tick-built bucket: open/close are final, only the range widens', () => {
+  const s = new BarStore();
+  s.applyTick(tk(5, 100, 1));
+  s.applyTick(tk(50, 101, 2));
+  s.applyTick(tk(65, 102, 3)); // bucket 0 is now closed
+  const r = s.applyTick({ time: T0 + 30, price: 104, receivedAt: (T0 + 70) * 1000, seq: 4 });
+  assert.equal(r.correction?.kind, 'late-tick');
+  assert.deepEqual(s.series.bar(0), { time: T0, open: 100, high: 104, low: 100, close: 101, volume: 0 });
+});
+
+test('seq: reordered messages heal the jump they caused (nothing was lost)', () => {
+  const s = new BarStore();
+  s.applyTick(tk(1, 100, 1));
+  const j = s.applyTick(tk(4, 100.4, 4)); // 2 and 3 not here yet
+  assert.equal(j.dropped?.missing, 2);
+  assert.ok(s.series.flags[0] & Provenance.dropped);
+  assert.equal(s.applyTick(tk(2, 100.2, 2)).healed, undefined, 'one still missing');
+  const h = s.applyTick(tk(3, 100.3, 3));
+  assert.ok(h.healed);
+  assert.equal(s.series.flags[0] & Provenance.dropped, 0);
+  assert.equal(s.series.close[0], 100.4, 'close is still the newest by receive time');
+  assert.equal(s.stats.seqHealed, 1);
 });
