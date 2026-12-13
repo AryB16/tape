@@ -13,21 +13,23 @@
 3. `packages/render-canvas/painter.ts`, `packages/render-svg/index.ts`, and `examples/flutter_painter.dart` side by side
 4. `docs/snapshot.svg` in an image preview
 
-**Terminal:** repo root, `npm test && npm run render:svg` typed but not run.
+**Terminal:** repo root, large font, `npm run verify` typed but not run. Run it once beforehand so the build is warm (it takes about 4 s).
 
 Before you start: click **Faults** in the top bar to close the Faults list, click the chart once and press **End** so it follows live. Keep the 30 px telemetry bar at the bottom in frame the whole time: it is the scoreboard.
 
 ---
 
-## 0:00–0:15 · What it is
-*Tab 1, live chart.*
-> "This is Tape, a candlestick chart library we wrote from scratch: TypeScript and Canvas, no chart library, no framework. It's live BTC/USD from Twelve Data through our relay. The candle on the right is forming from real ticks, about one a second. The status bar shows live, real round-trip latency, and how many bars, duplicates and corrections the chart has handled."
+## 0:00–0:20 · What it is, and the proof
+*Tab 1, live chart, for about 8 seconds.*
+> "This is Tape, a candlestick chart library we wrote from scratch: TypeScript and Canvas, no chart library, no framework, live BTC/USD from Twelve Data."
 
-## 0:15–0:45 · Core mechanics
+*Terminal: press Enter on `npm run verify`. Let the scorecard scroll, then point at the chaos line.*
+> "Every claim we make is checked by one command. This line is the one we're proudest of: 200 random mixes of duplicates, reordering, drops and disconnects, 360,000 ticks, and after healing, every candle on every timeframe matches a clean feed. With healing switched off, it fails."
+
+## 0:20–0:45 · Core mechanics
 - Scroll-wheel to zoom over a candle: "Zoom keeps the candle under the cursor fixed."
 - Drag left and let go: "Pan has inertia. The view stops following live, and this button…" Click **Back to live →**.
 - Hover a candle: "The crosshair snaps to the close. The readout top-left shows OHLC, the EMA and the tick path: here the high came before the low."
-- Toggle **EMA 20** or **Integrity lane** in the top bar: "Each layer switch has a one-line hover explainer and toggles live with zero layout shift."
 - Click **5m**, **1h**, **1m** (the underline follows): "Timeframes are derived from 1-minute bars in the core. Switching is instant, with no refetch, and the right edge stays put."
 - *Phone view:* pinch, then a one-finger drag: "Touch works too: pinch zooms at the midpoint, and long-press shows the crosshair."
 
@@ -42,7 +44,7 @@ Before you start: click **Faults** in the top bar to close the Faults list, clic
 - *Editor tab 1, store.ts:* "The core has no DOM. Every update rule lives here: duplicates, late ticks, gaps, sequence jumps. A late tick only widens an older bar's range, unless it was just reordered in transit: our test kit, `tape-chart/testing`, caught that case."
 - *Tab 2, scene.ts:* "The core turns the visible range into a Scene: plain arrays of rectangles, lines and text."
 - *Tab 3, painter.ts next to render-svg and flutter_painter.dart:* "Canvas paints that Scene in the browser. `render-svg` turns the same Scene into SVG in Node. And `flutter_painter.dart` maps the exact same six `DrawOp` cases onto Flutter's `CustomPainter`."
-- *Terminal:* run it → "75 tests in plain Node, no browser, then the same chart rendered to SVG." *Tab 4:* show `docs/snapshot.svg`.
+- *Tab 4, `docs/snapshot.svg`:* "That's the same chart, rendered to SVG in Node by `npm run verify` a minute ago. No browser touched it."
 
 ## 1:35–1:50 · Why these features
 > "Three features we didn't find in the tools we studied. The integrity lane, because users can't tell which candles changed after a reconnect. Robust autoscale, because one bad print flattens a chart. The tick trail, because OHLC hides whether the high or the low came first."

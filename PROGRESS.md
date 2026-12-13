@@ -4,7 +4,7 @@ Repo: https://github.com/AryB16/tape (public)
 Demo (Vercel, project tape-web): https://tape-web-topaz.vercel.app
 Relay (Railway, project tape, service relay): https://relay-production-5d11cb0a.up.railway.app  (always pass `--service relay`)
 
-## Status: FROZEN (18:10). All phases, round 2, the layout redesign and the post-freeze fixes are done, deployed and pushed. Nothing further before the video (recording 19:12–20:12, script in DEMO.md). No deploys after 19:00.
+## Status: FROZEN (18:20). All phases, round 2, the layout redesign, the post-freeze fixes and the evidence pass are done and pushed. The live site is unchanged since 18:06 (the evidence pass is docs and tests only). Nothing further before the video (recording 19:12–20:12, script in DEMO.md). No deploys after 19:00.
 
 ## Done
 - Phase 0 preflight (12:38)
@@ -28,7 +28,13 @@ Relay (Railway, project tape, service relay): https://relay-production-5d11cb0a.
 - Antigravity pass (15:51–16:59): layer-switch chips, two-row bar below 1140 px, fault hover explainers, red Destroy, hotkeys 1–8 removed, Manrope tabular numerals in the chrome, Flutter painter example (examples/flutter_painter.dart, untested sketch)
 - Review fixes (18:01): Scene now carries the legend as `legend.lines` (structured spans) + `legend.ops` (draw ops); the browser readout renders `lines` generically (no text parsing), themed, AA (5.4:1); canvas text back to DM Mono (canvas has no tabular figures); dead CSS removed; docs corrected; SVG goldens byte-identical
 - Extreme-price stress test (18:05): 11 cases from 0.00001234 to 1.2e9, flat, 1–2 bars, phone, tiny embed, 1 → 1e6 jump; geometry clean; fixed legend precision (`priceDecimals`: 2 dp ≥ 10, 4 dp 1–10, 4 significant digits below 1) + unit test
-- Tests: 75 passing (`npm test`)
+- Evidence pass (18:10–18:20, docs and tests only, no deploy):
+  - chaos convergence test: 200 random fault mixes, 360k ticks, all four timeframes equal a clean feed after healing; fails with healing off
+  - `npm run verify`: a scorecard of every claim, grouped by the judging criteria (all 76 tests, no-DOM compile, browser-global scan, bundle size, API-key scan)
+  - README "For judges": one command, a DevTools paste tested against production, five live fault actions, a criteria → evidence table
+  - DECISIONS §9 Questions we expect, §10 Known limits (incl. a DST tick-alignment limit found while writing)
+  - DEMO.md opens on `npm run verify`
+- Tests: 76 passing (`npm test`); `npm run verify` all green
 
 ## Next step
 - None. Frozen. Record the video from DEMO.md.
