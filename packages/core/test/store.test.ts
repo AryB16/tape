@@ -306,3 +306,20 @@ test('seq: reordered messages heal the jump they caused (nothing was lost)', () 
   assert.equal(s.series.close[0], 100.4, 'close is still the newest by receive time');
   assert.equal(s.stats.seqHealed, 1);
 });
+
+test('older bucket: a tick reordered in transit (received before the next bucket began) moves the close; a provider-late one cannot', () => {
+  const st = new BarStore({ baseSeconds: 60 });
+  const T = 1_800_000_000 - (1_800_000_000 % 60);
+  st.applyTick({ time: T + 10, price: 100, receivedAt: (T + 10) * 1000, seq: 1 });
+  st.applyTick({ time: T + 50, price: 101, receivedAt: (T + 50) * 1000, seq: 2 });
+  // seq 3 (T+59, the minute's real last trade) is overtaken by seq 4, the next minute's first
+  st.applyTick({ time: T + 60, price: 103, receivedAt: (T + 60) * 1000, seq: 4 });
+  const r = st.applyTick({ time: T + 59, price: 102, receivedAt: (T + 59) * 1000, seq: 3 });
+  assert.equal(st.series.bar(0).close, 102, 'transit reorder: receive order proves it was last');
+  assert.equal(r.correction?.kind, 'late-tick');
+  // a trade the provider delivers late is stamped with a receive time after the next minute began
+  st.applyTick({ time: T + 30, price: 99, receivedAt: (T + 61) * 1000, seq: 5 });
+  const b = st.series.bar(0);
+  assert.equal(b.close, 102, 'close stays final');
+  assert.equal(b.low, 99, 'range still widens');
+});

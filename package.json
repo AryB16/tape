@@ -18,13 +18,21 @@
     "./feed": {
       "types": "./dist/feed/index.d.ts",
       "default": "./dist/feed/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
+    "./svg": {
+      "types": "./dist/render-svg/index.d.ts",
+      "default": "./dist/render-svg/index.js"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts packages/feed/test/*.test.ts packages/render-svg/test/*.test.ts",
+    "test": "node --test packages/core/test/*.test.ts packages/chart/test/*.test.ts packages/feed/test/*.test.ts packages/render-svg/test/*.test.ts packages/testing/test/*.test.ts",
     "render:svg": "node scripts/render-svg.ts",
     "soak": "node --expose-gc scripts/soak.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",

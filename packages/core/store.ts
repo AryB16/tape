@@ -155,9 +155,13 @@ export class BarStore {
    * - Newest bucket: high/low/volume merge. Close only moves if the tick is newer (by receive
    *   time) than the last tick applied to it; open only if older than the first one. A newest
    *   bar that arrived whole (history returns the forming bar) takes live closes from here on.
-   * - Older bucket (a newer one exists): open and close are final; a late tick can only widen
-   *   high/low and add volume. With minute-floored provider timestamps a late-delivered tick
-   *   has the newest receive time, so receive order cannot tell whether it was the last trade.
+   * - Older bucket (a newer one exists), tick received after the next bucket's first tick:
+   *   open and close are final; it can only widen high/low and add volume. With minute-floored
+   *   provider timestamps such a tick has the newest receive time, so receive order cannot tell
+   *   whether it was the last trade.
+   * - Older bucket, tick received before the next bucket's first tick: it was only reordered in
+   *   transit (relay → client), so receive time still orders it: it moves open/close like a tick
+   *   of the newest bucket. Either way the change is a correction.
    * - A `seq` jump that is later filled by the missing (reordered) messages heals: the
    *   `dropped` flag is cleared and `healed` is returned. Holes are tracked up to 256 messages.
    * - Any change to a bucket that is not the newest, or from a tick older than the newest one
@@ -209,7 +213,12 @@ export class BarStore {
 
       let open = s.open[i];
       let close = s.close[i];
-      if (isLast) {
+      // An older bucket's open/close are final unless receive order still proves where the tick
+      // belongs: received (at the relay) before the next bucket's first tick means it was only
+      // reordered in transit, so it is ordered against this bucket's ticks like any other.
+      const nextFirst = isLast ? UNKNOWN : this.#firstAt[i + 1];
+      const ordered = isLast || (ls !== UNKNOWN && fs !== UNKNOWN && nextFirst !== UNKNOWN && at < nextFirst);
+      if (ordered) {
         if (fs !== UNKNOWN && at < fs) {
           open = price;
           this.#firstAt[i] = at;

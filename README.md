@@ -77,6 +77,48 @@ Errors don't throw into your code. A bad bar, or a handler that throws, becomes 
 
 The optional feed adapter (`tape-chart/feed`) handles the WebSocket side for our relay: stale detection, reconnect with backoff, REST backfill, sequence-gap detection. It talks to the chart only through `pushTick` and `pushBar`, the same calls a harness uses.
 
+## Test it yourself in 10 lines
+
+`tape-chart/testing` (also `Tape.testing` in the script build) wraps any tick source and breaks it the way networks do: duplicates, reordering, drops and disconnects. It is seeded, so a failing run replays exactly.
+
+```ts
+import { createChart, resourceCounts } from 'tape-chart';
+import { createFaultyFeed, syntheticTicks } from 'tape-chart/testing';
+
+const chart = createChart(document.getElementById('chart')!);
+const feed = createFaultyFeed(syntheticTicks(3600, { price: 48_000 }), { duplicateRate: 0.1, reorderRate: 0.1, dropRate: 0.02, seed: 42 });
+feed.pipe(chart);                                                  // or feed.subscribe({ tick, disconnect, reconnect })
+const { stats } = chart.getState();
+console.assert(stats.duplicates === feed.stats.duplicated);       // 352 sent twice, 352 recognised, none applied twice
+console.assert(stats.seqJumps - stats.seqHealed > 0);              // reorders heal; the 75 real drops stay visible as jumps
+chart.destroy();
+console.assert(Object.values(resourceCounts()).every((n) => n === 0)); // no listener, observer, frame or timer left
+```
+
+Wrap your own stream instead of `syntheticTicks`: any `(emit) => unsubscribe` function works. `disconnectEvery: n` swallows a run of ticks every *n* and calls `reconnect({ lastTime, missed })`, so you can backfill with `pushBar(bar, 'backfill')` the way our feed adapter does.
+
+`feed.pipe(target)` is shorthand for delivering straight into anything with `pushTick`, including a bare `ChartModel` in Node, which is how `packages/testing/test` proves that **duplicates plus reordering leave the chart byte-for-byte identical to a clean feed** (30 minutes of ticks, 20% duplicated, 20% reordered).
+
+Writing that test found a real bug in our own store, now fixed (see DECISIONS §7).
+
+### `getState()`
+
+A plain snapshot; changing it changes nothing.
+
+| Field | |
+|---|---|
+| `timeframe`, `baseTimeframe` | shown timeframe; the one you push (higher ones are derived) |
+| `width`, `height` | CSS pixels |
+| `bars`, `baseBars` | bars in the shown timeframe; retained base bars (capped by `maxBars`) |
+| `firstTime`, `lastTime`, `lastBar` | bucket start times (UTC s) and the newest bar |
+| `visible` | `{ from, to, bars }` currently on screen |
+| `priceRange` | `{ min, max }` of the price scale, or `null` before data |
+| `barSpacing`, `followLive` | zoom level in px per bar; whether the view tracks new bars |
+| `gaps` | `{ from, to, bars, reason, missing? }[]`: missing intervals (`no-data`, `dropped`, `healed`), never filled with invented candles |
+| `stats` | `ticksApplied`, `duplicates`, `corrections`, `gapsOpened`, `rejected`, `trimmed`, `seqJumps`, `seqHealed` |
+| `features` | current feature toggles |
+| `destroyed` | `true` after `destroy()` |
+
 ## Architecture
 
 **The same core drives Canvas in the browser and SVG in Node; a Flutter painter would be the third.** The core turns data into a `Scene`, a plain list of draw commands. `render-canvas` paints it in the browser. `render-svg` turns the identical scene into an SVG string in plain Node, with no DOM. The image below was produced by `npm run render:svg`; no browser was involved:
@@ -116,7 +158,7 @@ Bars are keyed by bucket start (UTC seconds). The full table, with the reason fo
 
 - **Duplicate** (same `seq`, or the same bar again) → no-op. This makes reconnect replays safe.
 - **Same bucket, new values** → replace. For an older bar this counts as a correction: the lane marks it and a `correction` event carries the before and after values.
-- **Late tick into an older bucket** → widen high and low only. Open and close of a closed bucket are final, because a delayed message always has the newest receive time.
+- **Late tick into an older bucket** → if it was received (at the relay) after the next bucket's first tick, widen high and low only: open and close are final, because a message the provider delivers late always has the newest receive time. If it was received before, it was only reordered in transit, and receive time still orders it, so it can move open or close. Either way it is a correction.
 - **Missing interval** → never invent a candle. A `gap` is recorded, drawn as a shaded slot and emitted as an event.
 - **`seq` jump** (messages lost) → the bars are marked incomplete and the feed backfills over REST. If the missing messages show up later out of order, the mark is cleared.
 - **Ordering inside a bucket** uses the relay's `receivedAt`. We observed that Twelve Data's price events carry minute-floored timestamps, so the provider time cannot order ticks within a minute.
