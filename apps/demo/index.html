@@ -48,6 +48,26 @@
 
       <main class="stage">
         <div id="chart" class="chart"></div>
+        <section class="intro" id="intro" aria-labelledby="introTitle" hidden>
+          <div class="intro-head">
+            <span class="micro">Tape</span>
+            <button class="icon" id="introClose" type="button" aria-label="Dismiss introduction">
+              <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+            </button>
+          </div>
+          <h1 id="introTitle">A candlestick chart library, written from scratch.</h1>
+          <p>TypeScript and Canvas: no chart library, no framework. This is live BTC/USD from Twelve Data.</p>
+          <ul class="intro-orig">
+            <li><b>Integrity lane</b> shows which candles were backfilled or corrected</li>
+            <li><b>Robust scale</b> stops one bad print flattening the chart</li>
+            <li><b>Tick trail</b> shows whether the high or the low came first</li>
+          </ul>
+          <p class="intro-try">Try to break it: open <b>Faults</b> and press <b>Disconnect</b>.</p>
+          <div class="intro-links">
+            <a class="intro-cta" href="https://github.com/AryB16/tape#for-judges-check-every-claim-in-5-minutes" target="_blank" rel="noopener">For judges: check every claim →</a>
+            <a href="https://github.com/AryB16/tape" target="_blank" rel="noopener">Code</a>
+          </div>
+        </section>
         <aside class="panel" id="faults" aria-label="Fault injection" inert>
           <div class="panel-head">
             <span class="micro">Fault injection</span>

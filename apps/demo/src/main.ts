@@ -346,10 +346,45 @@ function fire(b: HTMLButtonElement): void {
 }
 document.querySelectorAll<HTMLButtonElement>('[data-fault]').forEach((b) => b.addEventListener('click', () => fire(b)));
 
-// Esc closes the floating Faults panel when open
+// Esc closes the introduction first, then the floating Faults panel
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && el.faults.classList.contains('open')) toggleFaults(false);
+  if (e.key !== 'Escape') return;
+  if (introOpen) dismissIntro();
+  else if (el.faults.classList.contains('open')) toggleFaults(false);
 });
+
+// ---------------- first-visit introduction ----------------
+// A card over the chart, not a screen in front of it: the chart is live behind it from the first
+// frame. It goes on its X, on Esc, or on the first touch, drag or wheel on the chart, and stays
+// gone (one localStorage flag, no data). #intro in the URL shows it again.
+const INTRO_KEY = 'tape.introSeen';
+const intro = $('intro');
+let introOpen = false;
+function dismissIntro(): void {
+  if (!introOpen) return;
+  introOpen = false;
+  intro.classList.remove('show');
+  try {
+    localStorage.setItem(INTRO_KEY, '1');
+  } catch {}
+  el.chart.removeEventListener('pointerdown', dismissIntro, true);
+  el.chart.removeEventListener('wheel', dismissIntro, true);
+  setTimeout(() => (intro.hidden = true), reduceMotionNow() ? 0 : 200);
+}
+{
+  let seen = false;
+  try {
+    seen = localStorage.getItem(INTRO_KEY) === '1';
+  } catch {}
+  if (!seen || location.hash === '#intro') {
+    introOpen = true;
+    intro.hidden = false;
+    $('introClose').addEventListener('click', dismissIntro);
+    el.chart.addEventListener('pointerdown', dismissIntro, true);
+    el.chart.addEventListener('wheel', dismissIntro, { capture: true, passive: true });
+    setTimeout(() => intro.classList.add('show'), reduceMotionNow() ? 0 : 420);
+  }
+}
 
 /** run fn once n more messages (applied or deduped) have reached the chart */
 function afterTicks(n: number, fn: () => void): void {
