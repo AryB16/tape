@@ -4,7 +4,7 @@ Repo: https://github.com/AryB16/tape (public)
 Demo (Vercel, project tape-web): https://tape-web-topaz.vercel.app
 Relay (Railway, project tape, service relay): https://relay-production-5d11cb0a.up.railway.app  (always pass `--service relay`)
 
-## Status: All phases done (frozen 13:28); post-freeze round 2 done 14:20. **Core freeze at 16:30**: after that only bug fixes and visual polish. No deploys after 19:00; final push by 19:05.
+## Status: FROZEN (18:10). All phases, round 2, the layout redesign and the post-freeze fixes are done, deployed and pushed. Nothing further before the video (recording 19:12–20:12, script in DEMO.md). No deploys after 19:00.
 
 ## Done
 - Phase 0 preflight (12:38)
@@ -24,11 +24,14 @@ Relay (Railway, project tape, service relay): https://relay-production-5d11cb0a.
   - tape-chart/testing: createFaultyFeed + syntheticTicks (also Tape.testing); found and fixed a store bug (transit-reordered tick into older bucket now moves close)
   - harness section 3: four live instances, per-chart share, destroy one → others keep running
   - a11y: core describe() → live aria-label, role=application, focus ring, reduced motion (no inertia)
-- Tests: 74 passing (`npm test`)
+- Layout + atmosphere redesign (14:52): one 56 px top bar (plain-text tabs, sliding underline), IDE-style status bar (connection + real /health RTT, data counts, runtime counters, DATA-lane key), floating glass Faults list, top-edge glow by 24h direction, intro < 700 ms, custom palette (bg #090B0F, up #2BD9A1, down #FF5A6E, warn #F2B33D, accent #5AB8FF) mirrored in the canvas theme; chart gives up its right edge while the list is open so the price axis is never covered
+- Antigravity pass (15:51–16:59): layer-switch chips, two-row bar below 1140 px, fault hover explainers, red Destroy, hotkeys 1–8 removed, Manrope tabular numerals in the chrome, Flutter painter example (examples/flutter_painter.dart, untested sketch)
+- Review fixes (18:01): Scene now carries the legend as `legend.lines` (structured spans) + `legend.ops` (draw ops); the browser readout renders `lines` generically (no text parsing), themed, AA (5.4:1); canvas text back to DM Mono (canvas has no tabular figures); dead CSS removed; docs corrected; SVG goldens byte-identical
+- Extreme-price stress test (18:05): 11 cases from 0.00001234 to 1.2e9, flat, 1–2 bars, phone, tiny embed, 1 → 1e6 jump; geometry clean; fixed legend precision (`priceDecimals`: 2 dp ≥ 10, 4 dp 1–10, 4 significant digits below 1) + unit test
+- Tests: 75 passing (`npm test`)
 
-## Next step (optional, polish only after 16:30)
-- DEMO.md could mention render:svg, the test kit and the four-chart harness section
-- break-ui on legend/labels with extreme prices
+## Next step
+- None. Frozen. Record the video from DEMO.md.
 
 ## Notes
 - FRONTEND_ORIGIN on Railway = https://tape-web-topaz.vercel.app (localhost:5173 allowed in code)

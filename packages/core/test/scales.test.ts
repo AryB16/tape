@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotToX, xToSlot, zoomAt, pan, clampToData, visibleSlots, inertiaStep } from '../timescale.ts';
-import { autoscale, niceTicks, niceStep, priceToY, yToPrice, quantile } from '../pricescale.ts';
+import { autoscale, niceTicks, niceStep, priceToY, yToPrice, quantile, priceDecimals } from '../pricescale.ts';
 import { Series } from '../series.ts';
 import { timeTicks, Formatter } from '../format.ts';
 
@@ -130,4 +130,16 @@ test('formatter: time zone offset and labels', () => {
   assert.equal(f.zoneLabel(t), 'UTC+4');
   assert.equal(f.hm(t), '04:00');
   assert.equal(f.price(-1234.5, 2), '−1,234.50');
+});
+
+test('price decimals keep four significant digits for small prices', () => {
+  assert.equal(priceDecimals(48_000), 2);
+  assert.equal(priceDecimals(150.25), 2);
+  assert.equal(priceDecimals(99.99), 2); // a stock stays at cents
+  assert.equal(priceDecimals(1.0842), 4); // FX
+  assert.equal(priceDecimals(0.5), 4);
+  assert.equal(priceDecimals(0.0042), 6);
+  assert.equal(priceDecimals(0.00001234), 8);
+  assert.equal(priceDecimals(0), 2);
+  assert.equal(priceDecimals(Number.NaN), 2);
 });

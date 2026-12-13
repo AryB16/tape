@@ -171,8 +171,9 @@ function roundTo(v: number, step: number): number {
 /** Decimals that make sense for a price level (used for labels/legend). */
 export function priceDecimals(price: number): number {
   const a = Math.abs(price);
-  if (a >= 1000) return 2;
-  if (a >= 1) return 2;
-  if (a >= 0.01) return 4;
-  return 6;
+  if (!Number.isFinite(a) || a === 0 || a >= 10) return 2;
+  // 1–10 is where FX majors live (EUR/USD 1.0842): four decimals
+  if (a >= 1) return 4;
+  // below 1: keep four significant digits, so OHLC of a 0.00001234 coin don't all read the same
+  return Math.min(12, Math.ceil(-Math.log10(a)) + 3);
 }

@@ -42,7 +42,7 @@ Before you start: click **Faults** in the top bar to close the Faults list, clic
 - *Editor tab 1, store.ts:* "The core has no DOM. Every update rule lives here: duplicates, late ticks, gaps, sequence jumps. A late tick only widens an older bar's range, unless it was just reordered in transit: our test kit, `tape-chart/testing`, caught that case."
 - *Tab 2, scene.ts:* "The core turns the visible range into a Scene: plain arrays of rectangles, lines and text."
 - *Tab 3, painter.ts next to render-svg and flutter_painter.dart:* "Canvas paints that Scene in the browser. `render-svg` turns the same Scene into SVG in Node. And `flutter_painter.dart` maps the exact same six `DrawOp` cases onto Flutter's `CustomPainter`."
-- *Terminal:* run it → "74 tests in plain Node, no browser, then the same chart rendered to SVG." *Tab 4:* show `docs/snapshot.svg`.
+- *Terminal:* run it → "75 tests in plain Node, no browser, then the same chart rendered to SVG." *Tab 4:* show `docs/snapshot.svg`.
 
 ## 1:35–1:50 · Why these features
 > "Three features we didn't find in the tools we studied. The integrity lane, because users can't tell which candles changed after a reconnect. Robust autoscale, because one bad print flattens a chart. The tick trail, because OHLC hides whether the high or the low came first."
