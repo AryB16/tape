@@ -153,7 +153,7 @@ function onPrice(p: number, silent = false): void {
   el.price.textContent = fmt2.format(p);
   if (ref24h) {
     const d = ((p - ref24h) / ref24h) * 100;
-    el.delta.textContent = `${d >= 0 ? '▲ +' : '▼ −'}${Math.abs(d).toFixed(2)}% 24h`;
+    el.delta.textContent = `${d >= 0 ? '▲ +' : '▼ −'}${Math.abs(d).toFixed(2)}%`;
     el.delta.className = `delta mono ${d >= 0 ? 'up' : 'down'}`;
   }
 }

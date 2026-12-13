@@ -488,20 +488,20 @@ export class ChartModel {
     const chg = o ? ((c - o) / o) * 100 : 0;
     const p = (v: number) => fmt.price(v, decimals);
     lines.push([
-      { text: 'O', style: 'text2' },
+      { text: 'O', style: 'text2', glue: true },
       { text: p(o), style: 'text' },
-      { text: 'H', style: 'text2' },
+      { text: 'H', style: 'text2', glue: true },
       { text: p(s.high[i]), style: 'text' },
-      { text: 'L', style: 'text2' },
+      { text: 'L', style: 'text2', glue: true },
       { text: p(s.low[i]), style: 'text' },
-      { text: 'C', style: 'text2' },
+      { text: 'C', style: 'text2', glue: true },
       { text: p(c), style: 'text' },
       { text: (c >= o ? '▲ ' : '▼ ') + fmt.signedPct(chg), style: c >= o ? 'up' : 'down' },
     ]);
     const period = this.opts.features.ema;
     if (period) {
       const ev = this.#emaValues(tf, s)?.[i];
-      if (ev !== undefined && Number.isFinite(ev)) lines.push([{ text: `EMA ${period}`, style: 'text2' }, { text: p(ev), style: 'accent' }]);
+      if (ev !== undefined && Number.isFinite(ev)) lines.push([{ text: `EMA ${period}`, style: 'text2', glue: true }, { text: p(ev), style: 'accent' }]);
     }
     const prov = this.provenanceOf(i, tf);
     if (prov) {

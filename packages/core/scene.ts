@@ -276,6 +276,8 @@ export function buildBase(p: BaseInput): DrawOp[] {
 export interface LegendSpan {
   text: string;
   style: StyleToken;
+  /** keep on the same row as the next span (a label and its value never split) */
+  glue?: boolean;
 }
 
 export interface OverlayInput {
@@ -308,21 +310,32 @@ export function buildOverlay(p: OverlayInput): DrawOp[] {
     ops.push({ op: 'label', bg: 'surface2', style: 'text', font: 'label', x: tx, y: L.timeAxis.y + 2, w: tw, h: L.timeAxis.h - 4, text: t, align: 'center' });
   }
 
-  // legend, top-left
+  // legend, top-left; spans wrap to a new row instead of running under the price axis
   const lineH = 18;
+  const right = W - 8;
   let maxW = 0;
+  let row = 0;
   const textOps: DrawOp[] = [];
   p.legend.forEach((line, k) => {
+    if (k > 0) row++;
     let x = 10;
-    const y = 10 + k * lineH + lineH / 2;
-    for (const span of line) {
-      textOps.push({ op: 'text', style: span.style, font: 'legend', x, y, text: span.text, align: 'left', baseline: 'middle' });
-      x += span.text.length * m.charWidth + m.charWidth;
-    }
-    maxW = Math.max(maxW, x);
+    const maxChars = Math.max(4, Math.floor((right - 10) / m.charWidth));
+    line.forEach((span, j) => {
+      const text = span.text.length > maxChars ? span.text.slice(0, maxChars - 1) + '…' : span.text;
+      const w = text.length * m.charWidth;
+      const next = span.glue && line[j + 1] ? (line[j + 1].text.length + 1) * m.charWidth : 0;
+      if (x > 10 && x + w + next > right) {
+        row++;
+        x = 10;
+      }
+      const y = 10 + row * lineH + lineH / 2;
+      textOps.push({ op: 'text', style: span.style, font: 'legend', x, y, text, align: 'left', baseline: 'middle' });
+      x += w + m.charWidth;
+      maxW = Math.max(maxW, x);
+    });
   });
   if (textOps.length) {
-    ops.push({ op: 'rects', style: 'surface', alpha: 0.82, xywh: [4, 6, Math.min(W - 8, maxW), p.legend.length * lineH + 8] });
+    ops.push({ op: 'rects', style: 'surface', alpha: 0.82, xywh: [4, 6, Math.min(W - 8, maxW), (row + 1) * lineH + 8] });
     ops.push(...textOps);
   }
   return ops;
